@@ -15,6 +15,15 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
+# Use the same device for training and prediction. MPS is the Apple GPU backend.
+if torch.backends.mps.is_available():
+    DEVICE = torch.device("mps")
+elif torch.cuda.is_available():
+    DEVICE = torch.device("cuda")
+else:
+    DEVICE = torch.device("cpu")
+
+
 class DoubleConv(nn.Module):
     """Two 3x3 padded convolutions, each followed by BatchNorm2d and ReLU."""
 

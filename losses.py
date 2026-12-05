@@ -26,6 +26,7 @@ class BinarySoftDiceLoss(nn.Module):
 
     def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         probs = torch.sigmoid(logits)
+        # Pool slices, rows, and columns so the batch contributes one foreground Dice.
         dims = (0, 2, 3)
         intersection = torch.sum(probs * targets, dim=dims)
         cardinality = torch.sum(probs + targets, dim=dims)

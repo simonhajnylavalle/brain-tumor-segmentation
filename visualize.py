@@ -28,9 +28,9 @@ import torch
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 
+from cache import PROJECT_DIR, data_path
 from dataset import BraTSBinaryDataset, get_patient_splits
-from train import get_device
-from unet import UNet
+from unet import DEVICE, UNet
 
 # Multi-class BraTS colormap (0=transparent, 1=edema, 2=non-enhancing, 3=enhancing)
 MULTICLASS_CMAP = ListedColormap(
@@ -56,17 +56,41 @@ ERROR_CMAP = ListedColormap(
 BINARY_CMAP = ListedColormap([(0.0, 0.0, 0.0, 0.0), (0.15, 0.78, 0.96, 0.55)])
 
 
-def _resolve_data_root(data_root_arg: str) -> Path:
-    """Resolve Task01_BrainTumour from either ./Task01_BrainTumour or ./data/Task01_BrainTumour."""
-    base_dir = Path(__file__).parent
-    p = Path(data_root_arg)
-    if p.is_absolute():
-        return p
-    if (base_dir / p).exists():
-        return base_dir / p
-    if (base_dir / "data" / p).exists():
-        return base_dir / "data" / p
-    return base_dir / p
+def save_training_curves(history: list[dict], out_path: Path, title: str) -> None:
+    """Save a crisp 2-panel figure of Train/Val Loss and Val Dice/Recall for slides."""
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    epochs = [h["epoch"] for h in history]
+    train_loss = [h["train_loss"] for h in history]
+    val_loss = [h["val_loss"] for h in history]
+    val_dice = [h["val_dice"] for h in history]
+    val_recall = [h["val_recall"] for h in history]
+    val_prec = [h["val_precision"] for h in history]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.2))
+    ax1.plot(epochs, train_loss, marker="o", ms=4, label="Train Loss")
+    ax1.plot(epochs, val_loss, marker="s", ms=4, label="Val Loss")
+    ax1.set_title("Loss per Epoch")
+    ax1.set_xlabel("Epoch")
+    ax1.set_ylabel("Loss")
+    ax1.grid(alpha=0.3)
+    ax1.legend()
+
+    ax2.plot(epochs, val_dice, marker="o", ms=4, linewidth=2, label="Val 3D Dice")
+    ax2.plot(epochs, val_recall, marker="^", ms=4, linestyle="--", label="Val Recall")
+    ax2.plot(epochs, val_prec, marker="v", ms=4, linestyle=":", label="Val Precision")
+    ax2.set_title("Validation Patient-Level Metrics")
+    ax2.set_xlabel("Epoch")
+    ax2.set_ylabel("Score")
+    ax2.set_ylim(0.0, 1.0)
+    ax2.grid(alpha=0.3)
+    ax2.legend()
+
+    fig.suptitle(title, fontsize=12, fontweight="bold")
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 
 def _contrast_window(sl: np.ndarray) -> tuple[float, float]:
@@ -113,7 +137,7 @@ def _load_run(run_dir: Path, data_root: Path, device: torch.device):
     )
 
     slice_range = tuple(cfg["slice_range"])
-    cache_dir = Path(__file__).parent / f".cache_{cfg['image_size']}_z{slice_range[0]}_{slice_range[1]}"
+    cache_dir = PROJECT_DIR / f".cache_{cfg['image_size']}_z{slice_range[0]}_{slice_range[1]}"
     if not cache_dir.exists():
         cache_dir = None
 
@@ -159,10 +183,8 @@ def cmd_explore(args: argparse.Namespace) -> None:
     import matplotlib.pyplot as plt
     from matplotlib.widgets import Slider
 
-    data_root = _resolve_data_root(args.data_root)
-
-    img_path = data_root / "imagesTr" / f"{args.case}.nii.gz"
-    lbl_path = data_root / "labelsTr" / f"{args.case}.nii.gz"
+    img_path = args.data_root / "imagesTr" / f"{args.case}.nii.gz"
+    lbl_path = args.data_root / "labelsTr" / f"{args.case}.nii.gz"
     img = np.asarray(nib.load(str(img_path)).dataobj, dtype=np.float32)
     lbl = np.asarray(nib.load(str(lbl_path)).dataobj, dtype=np.uint8)
 
@@ -259,14 +281,9 @@ def cmd_predict(args: argparse.Namespace) -> None:
         matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    device = get_device()
-    base_dir = Path(__file__).parent
-    data_root = _resolve_data_root(args.data_root)
-    run_dir = Path(args.run)
-    if not run_dir.is_absolute():
-        run_dir = base_dir / run_dir
+    run_dir = PROJECT_DIR / args.run
 
-    model, cfg, metrics, test_ds = _load_run(run_dir, data_root, device)
+    model, cfg, metrics, test_ds = _load_run(run_dir, args.data_root, DEVICE)
 
     ranked = sorted(metrics["per_patient"], key=lambda p: p["dice"])
     selected = [
@@ -285,7 +302,7 @@ def cmd_predict(args: argparse.Namespace) -> None:
 
     for row, (tag, info) in enumerate(selected):
         cid = info["case_id"]
-        imgs, raw_lbl, preds = _predict_patient(model, test_ds, cid, device, threshold=cfg["threshold"])
+        imgs, raw_lbl, preds = _predict_patient(model, test_ds, cid, DEVICE, threshold=cfg["threshold"])
         gt_bin = (raw_lbl > 0).astype(np.uint8)
 
         # Pick slice with largest ground-truth tumor area
@@ -355,10 +372,6 @@ def cmd_compare(args: argparse.Namespace) -> None:
         matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    device = get_device()
-    base_dir = Path(__file__).parent
-    data_root = _resolve_data_root(args.data_root)
-
     loaded = []
     print("\n=== Experiment Comparison (Held-Out Test Set, Patient-Level 3D) ===")
     header = (
@@ -369,10 +382,8 @@ def cmd_compare(args: argparse.Namespace) -> None:
     print("-" * len(header))
 
     for r in args.runs:
-        run_dir = Path(r)
-        if not run_dir.is_absolute():
-            run_dir = base_dir / run_dir
-        model, cfg, m, test_ds = _load_run(run_dir, data_root, device)
+        run_dir = PROJECT_DIR / r
+        model, cfg, m, test_ds = _load_run(run_dir, args.data_root, DEVICE)
         loaded.append((model, cfg, m, test_ds))
         sub = m.get("subregion_recall_mean", {})
         small_str = f"{m['small_tumor_dice']:.4f}" if m.get("small_tumor_dice") is not None else "  N/A "
@@ -394,9 +405,9 @@ def cmd_compare(args: argparse.Namespace) -> None:
     # Load FLAIR background + multi-class GT for consistent visual backdrop
     first_cfg = loaded[0][1]
     slice_range = tuple(first_cfg["slice_range"])
-    cache_dir = Path(__file__).parent / f".cache_{first_cfg['image_size']}_z{slice_range[0]}_{slice_range[1]}"
+    cache_dir = PROJECT_DIR / f".cache_{first_cfg['image_size']}_z{slice_range[0]}_{slice_range[1]}"
     ref_ds = BraTSBinaryDataset(
-        root_dir=data_root,
+        root_dir=args.data_root,
         case_ids=[case_id],
         modalities=["flair"],
         slice_range=slice_range,
@@ -421,7 +432,7 @@ def cmd_compare(args: argparse.Namespace) -> None:
     axes[0].axis("off")
 
     for i, (model, cfg, m, test_ds) in enumerate(loaded, start=1):
-        _, _, preds = _predict_patient(model, test_ds, case_id, device, threshold=cfg["threshold"])
+        _, _, preds = _predict_patient(model, test_ds, case_id, DEVICE, threshold=cfg["threshold"])
         pr_sl = np.rot90(preds[best_z])
         err_sl = _error_map(pr_sl, gt_sl)
         case_dice = next(p["dice"] for p in m["per_patient"] if p["case_id"] == case_id)
@@ -467,18 +478,18 @@ def parse_args() -> argparse.Namespace:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_exp = sub.add_parser("explore", help="Explore a raw NIfTI MRI scan")
-    p_exp.add_argument("--data-root", default="Task01_BrainTumour")
+    p_exp.add_argument("--data-root", type=data_path, default=data_path())
     p_exp.add_argument("--case", default="BRATS_001", help="Patient ID (e.g. BRATS_001)")
     p_exp.add_argument("--slice", type=int, default=None, help="Axial slice index (default: peak tumor)")
     p_exp.add_argument("--save", default=None, help="Save static PNG instead of opening interactive slider")
 
     p_pred = sub.add_parser("predict", help="Plot Best/Median/Worst test predictions for one run")
-    p_pred.add_argument("--data-root", default="Task01_BrainTumour")
+    p_pred.add_argument("--data-root", type=data_path, default=data_path())
     p_pred.add_argument("--run", required=True, help="Path to run directory (e.g. runs/flair_t1gd_bce_dice)")
     p_pred.add_argument("--save", default=None, help="Save figure to PNG path")
 
     p_cmp = sub.add_parser("compare", help="Compare multiple completed runs side-by-side")
-    p_cmp.add_argument("--data-root", default="Task01_BrainTumour")
+    p_cmp.add_argument("--data-root", type=data_path, default=data_path())
     p_cmp.add_argument("--runs", nargs="+", required=True, help="List of run directories to compare")
     p_cmp.add_argument("--case", default=None, help="Optional specific test patient ID")
     p_cmp.add_argument("--save", default=None, help="Save comparison figure to PNG path")

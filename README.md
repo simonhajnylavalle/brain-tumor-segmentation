@@ -1,77 +1,81 @@
-# Brain Tumor Segmentation — Compact 2D U-Net (BraTS)
+# Whole-tumor segmentation with a 2D U-Net
 
-*Intro to ML in Biomedicine — Project 04*
+The network outlines a brain tumor on axial MRI. It learns from shuffled 2D **slices**. Evaluation puts the predictions back in slice order and scores each **patient**.
 
-Reproducible PyTorch pipeline for binary whole-tumor segmentation on MSD **`Task01_BrainTumour` (BraTS)** using a compact 2D U-Net (`1.94M` params, `features=(16, 32, 64, 128)`), fixed patient-level split (`100` train / `25` val / `25` test in `splits_150_seed42.json`), and `128×128` axial slices (`z = 30..124`, volume-level brain-only Z-score normalization).
+## Read one run in execution order
 
----
+Start at the top of [train.py](train.py). The run settings define the experiment. Below them, `main()` alternates training and validation, then tests the selected model.
 
-## Research Questions
+### 1. Prepare the patients
 
-1. **RQ1 — Modalities:** How well does `FLAIR` or `T1gd` alone segment the combined binary tumor mask (edema + non-enhancing + enhancing) compared to `FLAIR + T1gd`?
-2. **RQ2 — Loss Functions:** Under severe class imbalance (~98.7% background vs. ~1.3% tumor), how do **BCE**, **Soft Dice**, and **BCE + Soft Dice** affect 3D overlap, recall, and smaller tumors?
+- **Patient IDs** come from `get_patient_splits()`. Keeping every slice from a patient in one split prevents leakage between training and testing. [dataset.py](dataset.py) · [Saved split](splits_150_seed42.json)
+- **Scan storage.** On a cache miss, `read_patient()` reads NIfTI images and labels and calls `dataset.preprocess_patient()`. Caching all four transformed MRI channels lets different experiments reuse one preprocessing pass. [cache.py](cache.py)
 
-**Why `FLAIR` and `T1gd` (out of the 4 BraTS modalities: `FLAIR`, `T1w`, `T1gd`, `T2w`)?**
-- **`FLAIR` over `T2w`:** Both highlight fluid and peritumoral edema, but `T2w` also makes normal cerebrospinal fluid (CSF) bright white, creating confounders near ventricles. `FLAIR` suppresses CSF to dark so the **whole-tumor/edema boundary** stands out cleanly.
-- **`T1gd` over native `T1w`:** Native `T1w` mainly gives baseline anatomy where lesions can be subtle, whereas `T1gd` (post-gadolinium contrast) leaks across a disrupted blood–brain barrier to highlight the **active enhancing tumor rim** and dark necrotic core.
-- **Most complementary pair (within the 1–2 modality project scope):** `FLAIR` captures the outer tumor/edema extent while `T1gd` pinpoints the active tumor core — and comparing `FLAIR` vs. `FLAIR + T1gd` directly tests whether gadolinium contrast meaningfully improves whole-tumor segmentation.
+### 2. Turn one scan into training examples
 
----
+Both `preprocess_patient()` and the slice dataset live in [dataset.py](dataset.py).
 
-## Evaluation Metrics & Loss Functions
+| Operation | What happens with the defaults |
+| --- | --- |
+| Normalize | For each modality, compute mean and standard deviation over positive voxels of the patient's full scan. Standardize those voxels with `(x − mean) / (std + 1e−8)`. Set the rest to zero. |
+| Axial slice extraction | In `preprocess_patient()`, `image[:, :, first_z:stop_z, :]` selects the range along the third axis (z). The default `30:125` keeps 95 planes, z = 30 through 124. The next line selects the same planes from the labels. [See the extraction](dataset.py#L47) |
+| Rearrange and resize | On the same line, `.transpose(2, 3, 0, 1)` puts slices first and MRI channels second. Resize MRI with bilinear interpolation and labels with nearest-neighbor to preserve tissue IDs. The image stack is now `(95, 4, 128, 128)`. |
+| Retrieve one training slice | In `__getitem__`, `images[slice_index, self.modality_indices]` picks one retained plane and its channels. Index 0 within a patient's stack corresponds to source z = 30. With FLAIR + T1gd, this returns an image `(2, 128, 128)` and a whole-tumor mask `(1, 128, 128)` from `labels[slice_index] > 0`. [See the lookup](dataset.py#L128) |
+| Augment | During training, flip the image and mask together. Random intensity changes apply only to nonzero MRI pixels. |
 
-### Patient-Level 3D Metrics (Binary Prediction $P$ vs. Expert Mask $Y$)
-All 95 axial slices per test patient are stacked into a 3D volume to count voxel-level **TP**, **FP**, and **FN** on the combined binary tumor mask (`classes 1+2+3 → 1`):
+### 3. Follow one batch through the training loop
 
-$$\text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}, \qquad \text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}, \qquad \text{IoU} = \frac{|P \cap Y|}{|P \cup Y|} = \frac{\text{TP}}{\text{TP} + \text{FP} + \text{FN}}, \qquad \text{Dice} = \frac{2\,|P \cap Y|}{|P| + |Y|} = \frac{2\,\text{TP}}{2\,\text{TP} + \text{FP} + \text{FN}}$$
+| Line in `train_one_epoch()` | Where it goes and what comes back |
+| --- | --- |
+| `for images, masks in batches` | The data loader calls `__getitem__` and stacks the image–mask pairs. [dataset.py](dataset.py) |
+| `logits = model(images.to(device))` | Calls `UNet.forward()`. The encoder uses convolution, batch normalization, ReLU, and pooling. The decoder upsamples and joins features from matching encoder layers via skip connections. A 1 × 1 convolution returns one raw score (logit) per pixel. [unet.py](unet.py) |
+| `loss = criterion(logits, masks.to(device))` | The chosen loss returns one number. Binary cross-entropy (BCE) measures pixelwise error. Soft Dice measures foreground overlap across the batch. [losses.py](losses.py) |
+| `loss.backward()` then `optimizer.step()` | Back in the training loop, PyTorch computes gradients and AdamW updates the weights. [train.py](train.py) |
 
-### Loss Functions (`losses.py`)
-Let $z_i \in \mathbb{R}$ be the raw U-Net logit at pixel $i$, $p_i = \sigma(z_i) = \frac{1}{1 + e^{-z_i}} \in (0, 1)$ its predicted tumor probability, and $y_i \in \{0, 1\}$ the binary expert label.
+### 4. Score and inspect the model
 
-1. **Binary Cross-Entropy (`bce` — `nn.BCEWithLogitsLoss`)**
-   $$\mathcal{L}_{\text{BCE}} = -\frac{1}{N}\sum_{i=1}^{N} \Big[y_i \log p_i + (1 - y_i)\log(1 - p_i)\Big]$$
-   - *Why chosen:* Standard probabilistic baseline with smooth, well-calibrated pixel-wise gradients (computed from raw logits via log-sum-exp to avoid $\log 0$ underflow).
-   - *Limitation:* Weights all pixels equally ($\frac{1}{N}$). With ~98.7% background pixels, BCE looks tiny (`< 0.01`) while under-segmenting smaller tumors (lower recall).
+`evaluate_patients()` applies sigmoid and a threshold to each slice's logits. It stacks the binary masks in order and measures overlap (Dice) per patient. After each epoch, `train.py` keeps the checkpoint with the highest mean validation Dice. It tests that checkpoint once. [evaluation.py](evaluation.py)
 
-2. **Soft Dice Loss (`dice` — `BinarySoftDiceLoss`)**
-   Literally the same $\text{Dice} = \frac{2|P \cap Y|}{|P| + |Y|}$ formula above, made differentiable by using continuous probabilities $p_i$ instead of hard `0/1` masks and subtracting from `1` so PyTorch minimizes it:
-   $$\mathcal{L}_{\text{Dice}} = 1 - \frac{2 \sum p_i y_i + \epsilon}{\sum p_i + \sum y_i + \epsilon}, \qquad \epsilon = 10^{-5}$$
-   - *Why chosen:* Directly optimizes the Dice overlap metric and ignores true-negative background pixels ($y = 0, p \approx 0$ contribute $0$), preventing background from drowning out small tumors.
-   - *Stability:* Sums over all pixels in the 32-slice mini-batch at once ("Batch Dice") so tumor-free slices don't cause noisy gradients, with $\epsilon = 10^{-5}$ preventing `0 / 0`.
+`save_training_curves()` turns the epoch history into a figure. The same module provides `explore`, `predict`, and `compare` commands for inspecting scans and predictions. [visualize.py](visualize.py)
 
-3. **Combined BCE + Soft Dice (`bce_dice` — `BCEDiceLoss`)**
-   $$\mathcal{L}_{\text{BCE+Dice}} = \mathcal{L}_{\text{BCE}} + \mathcal{L}_{\text{Dice}}$$
-   - *Why chosen:* Standard medical segmentation hybrid (e.g., nnU-Net) combining BCE's smooth pixel calibration with Dice's foreground overlap focus.
+## Which parameters are chosen manually?
 
----
+Edit the settings at the top of [train.py](train.py). For RQ1, change only `MODALITIES` (use `("flair",)` for FLAIR alone). For RQ2, keep both channels and change `LOSS`.
 
-## Results (`n = 25` Held-Out Test Patients, Patient-Level 3D)
+| Choice | Starting values |
+| --- | --- |
+| Inputs and loss | `MODALITIES = ("flair", "t1gd")`, `LOSS = "bce_dice"`. Loss options are `"bce"`, `"dice"`, and `"bce_dice"`. |
+| Patients | `TRAIN_COUNT = 100`, `VAL_COUNT = 25`, `TEST_COUNT = 25`, `SEED = 42`. The counts add up to 150 patients. |
+| Preprocessing | `SLICE_RANGE = (30, 125)`, `IMAGE_SIZE = 128`, `AUGMENT = True`, `USE_CACHE = True` |
+| Model and prediction | `FEATURES = (16, 32, 64, 128)`, `DROPOUT = 0.1` at the bottleneck, `THRESHOLD = 0.5` |
+| Training | `EPOCHS = 15`, `BATCH_SIZE = 32`, `LEARNING_RATE = 0.001`, `WEIGHT_DECAY = 1e-4` |
 
-All runs share the same split, `15` epochs, `batch_size=32`, `AdamW (lr=1e-3)`, `CosineAnnealingLR`, and best-validation checkpoint selection.
+**Fixed in code.** Training uses AdamW and a cosine learning-rate schedule. The combined loss weights BCE and Soft Dice equally. Horizontal flip, vertical flip, and intensity jitter each have an independent 50% chance. Jitter scales each channel by 0.9–1.1 and adds an offset from −0.1 to 0.1.
 
-| RQ | Modalities | Loss | Test 3D Dice | IoU | Precision | Recall | Small Tumors* | Edema Rec† | Enh Rec† |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **RQ1** | `T1gd` | `bce_dice` | `0.6459 ± 0.216` | `0.5097` | `0.7515` | `0.6155` | `0.5567` | `51.5%` | `86.9%` |
-| **RQ1** | `FLAIR` | `bce_dice` | `0.8048 ± 0.110` | `0.6866` | **`0.8706`** | `0.7772` | `0.7856` | `75.1%` | `85.7%` |
-| **RQ1/2** | `FLAIR + T1gd` | `bce_dice` | `0.8330 ± 0.085` | `0.7223` | `0.8560` | `0.8312` | `0.7883` | `78.3%` | `92.8%` |
-| **RQ2** | `FLAIR + T1gd` | `bce` | `0.8171 ± 0.100` | `0.7020` | `0.8571` | `0.8060` | `0.7677` | `75.9%` | `89.3%` |
-| **RQ2** | `FLAIR + T1gd` | `dice` | **`0.8392 ± 0.079`** | **`0.7305`** | `0.8675` | **`0.8319`** | **`0.7969`** | **`78.7%`** | **`94.2%`** |
+**Computed or learned.** Each scan supplies its normalization statistics. Training learns the U-Net weights. The small-tumor cutoff is the median annotated tumor voxel count in the evaluated split.
 
-*\*Small Tumors = smaller half of test patients split at the median expert ground-truth tumor volume (`≤ 19,109` resized voxels, ≈ `67 cm³`, `n = 13`).*
-*†Post-hoc diagnostic recall: fraction of expert edema (class 1) or enhancing tumor (class 3) voxels captured by the binary `0/1` prediction.*
+## Run the experiment
 
-- **RQ1:** `FLAIR` beats `T1gd` by +15.9 Dice pts because `T1gd` misses almost half of peritumoral edema (`51.5%` vs. `75.1%`), despite capturing the enhancing rim slightly better (`86.9%` vs. `85.7%`). Combining `FLAIR + T1gd` improves every metric (`0.833` Dice).
-- **RQ2:** Both Dice-based losses (`Soft Dice`: `0.839`, `BCE + Dice`: `0.833`) outperform pure `BCE` (`0.817`), especially on smaller tumors (`0.797` / `0.788` vs. `0.768`) and recall. `BCE + Dice` peaked slightly higher on validation (`0.834` vs. `0.827`), while batch-level `Soft Dice` edged ahead on the test set.
-
----
-
-## Quick Start
-
-Extract `Task01_BrainTumour/` under `data/Task01_BrainTumour/` (or `./Task01_BrainTumour/` — both are auto-detected and ignored by `.gitignore`), then:
+Set `DATA_ROOT` in `train.py` to the local MSD dataset folder, then run from the project directory.
 
 ```bash
-pip install -r requirements.txt
-python3 train.py --modalities flair t1gd --loss bce_dice --epochs 15 --batch-size 32
-python3 visualize.py explore --case BRATS_001
-python3 visualize.py compare --runs runs/t1gd_bce_dice runs/flair_bce_dice runs/flair_t1gd_bce_dice --save compare.png
+python3 -m pip install torch numpy nibabel tqdm matplotlib
+python3 train.py
 ```
+
+The default output folder is `runs/<modalities>__<loss>/`. Set `RUN_NAME` to keep a second run of the same condition. Each folder contains the settings used (`config.json`), `history.json`, `curves.png`, `best_model.pt`, and `test_metrics.json`. The metrics include Dice, IoU, precision, recall, and recall within each expert tissue label.
+
+<details>
+<summary>Five reported runs on the same 25 test patients</summary>
+
+RQ1 varies the MRI inputs with BCE + Soft Dice fixed. RQ2 varies the loss with FLAIR + T1gd fixed. Both use the middle row as their shared condition.
+
+| MRI input | Loss | Mean patient Dice | Small-tumor Dice |
+| --- | --- | ---: | ---: |
+| T1gd | BCE + Soft Dice | 0.6459 | 0.5567 |
+| FLAIR | BCE + Soft Dice | 0.8048 | 0.7856 |
+| FLAIR + T1gd | BCE + Soft Dice | 0.8330 | 0.7883 |
+| FLAIR + T1gd | BCE | 0.8171 | 0.7677 |
+| FLAIR + T1gd | Soft Dice | 0.8392 | 0.7969 |
+
+</details>
