@@ -28,9 +28,43 @@ import torch
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 
-from cache import PROJECT_DIR, data_path
 from dataset import BraTSBinaryDataset, get_patient_splits
-from unet import DEVICE, UNet
+from unet import UNet
+
+PROJECT_DIR = Path(__file__).resolve().parent
+
+if torch.backends.mps.is_available():
+    DEVICE = torch.device("mps")
+elif torch.cuda.is_available():
+    DEVICE = torch.device("cuda")
+else:
+    DEVICE = torch.device("cpu")
+
+
+def data_path(folder: str | Path = "Task01_BrainTumour") -> Path:
+    """Locate the dataset in the project directory or its data/ subdirectory."""
+    path = PROJECT_DIR / folder
+    alternate = PROJECT_DIR / "data" / folder
+    if not path.exists() and alternate.exists():
+        return alternate
+    return path
+
+
+def _load_state_dict_compat(model: UNet, checkpoint_path: Path, device: torch.device) -> None:
+    """Load UNet weights, remapping legacy interleaved `ups.*` keys if present."""
+    state = torch.load(checkpoint_path, map_location=device, weights_only=True)
+    if any(k.startswith("ups.") for k in state):
+        remapped = {}
+        for key, value in state.items():
+            if key.startswith("ups."):
+                _, idx_str, rest = key.split(".", 2)
+                idx = int(idx_str)
+                prefix = "upconvs" if idx % 2 == 0 else "decoders"
+                remapped[f"{prefix}.{idx // 2}.{rest}"] = value
+            else:
+                remapped[key] = value
+        state = remapped
+    model.load_state_dict(state)
 
 # Multi-class BraTS colormap (0=transparent, 1=edema, 2=non-enhancing, 3=enhancing)
 MULTICLASS_CMAP = ListedColormap(
@@ -157,7 +191,7 @@ def _load_run(run_dir: Path, data_root: Path, device: torch.device):
         features=tuple(cfg["features"]),
         dropout=cfg.get("dropout", 0.0),
     ).to(device)
-    model.load_state_dict(torch.load(run_dir / "best_model.pt", map_location=device, weights_only=True))
+    _load_state_dict_compat(model, run_dir / "best_model.pt", device)
     model.eval()
     return model, cfg, metrics, test_ds
 

@@ -1,22 +1,20 @@
 """Train, validate, and test one BraTS experiment. Edit the settings below, then run python3 train.py."""
 
-from __future__ import annotations
-
 import json
 import random
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from cache import PROJECT_DIR, data_path
-from dataset import BraTSBinaryDataset, parse_modalities, get_patient_splits
+from dataset import BraTSBinaryDataset, get_patient_splits, parse_modalities
 from evaluation import evaluate_patients
 from losses import get_loss_fn
-from unet import DEVICE, UNet
+from unet import UNet
 from visualize import save_training_curves
 
 
@@ -45,14 +43,34 @@ DROPOUT = 0.1
 THRESHOLD = 0.5
 RUN_NAME = None  # Defaults to <modalities>__<loss> under runs/
 
+PROJECT_DIR = Path(__file__).resolve().parent
+
+
+def select_device() -> torch.device:
+    """Use Apple Silicon GPU (MPS) if available, else NVIDIA CUDA, else CPU."""
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    return torch.device("cpu")
+
+
+def resolve_data_root(folder: str | Path) -> Path:
+    """Locate the dataset folder directly inside the project or under data/."""
+    path = PROJECT_DIR / folder
+    alternate = PROJECT_DIR / "data" / folder
+    if not path.exists() and alternate.exists():
+        return alternate
+    return path
+
 
 def train_one_epoch(model, train_loader, criterion, optimizer, device) -> float:
-    """Learn from shuffled slices by comparing each output logit with its binary target."""
+    """Learn from shuffled 2D slices by comparing each output logit with its binary target."""
     model.train()
     total_loss = 0.0
     batches = tqdm(train_loader, desc="Training slices", leave=False)
     for images, masks in batches:
-        optimizer.zero_grad(set_to_none=True)
+        optimizer.zero_grad()
         logits = model(images.to(device))
         loss = criterion(logits, masks.to(device))
         loss.backward()
@@ -69,7 +87,8 @@ def main() -> None:
     np.random.seed(SEED)
     torch.manual_seed(SEED)
 
-    data_root = data_path(DATA_ROOT)
+    device = select_device()
+    data_root = resolve_data_root(DATA_ROOT)
     num_cases = TRAIN_COUNT + VAL_COUNT + TEST_COUNT
 
     mod_indices, mod_names = parse_modalities(MODALITIES)
@@ -83,7 +102,7 @@ def main() -> None:
         first_z, stop_z = SLICE_RANGE
         cache_dir = PROJECT_DIR / f".cache_{IMAGE_SIZE}_z{first_z}_{stop_z}"
 
-    # Every comparison uses the same patient split.
+    # Every comparison uses the same patient-level split to prevent slice leakage.
     splits = get_patient_splits(
         root_dir=data_root,
         num_cases=num_cases,
@@ -94,7 +113,7 @@ def main() -> None:
     )
 
     print(f"=== Run: {run_name} ===")
-    print(f"Device: {DEVICE} | Modalities: {mod_names} | Loss: {LOSS} | Image size: {IMAGE_SIZE}x{IMAGE_SIZE}")
+    print(f"Device: {device} | Modalities: {mod_names} | Loss: {LOSS} | Image size: {IMAGE_SIZE}x{IMAGE_SIZE}")
     print(f"Patient split: train={len(splits['train'])}, val={len(splits['val'])}, test={len(splits['test'])}")
 
     # Only training slices receive random flips and intensity jitter.
@@ -106,8 +125,8 @@ def main() -> None:
         cache_dir=cache_dir,
     )
     train_ds = BraTSBinaryDataset(case_ids=splits["train"], augment=AUGMENT, **dataset_settings)
-    val_ds = BraTSBinaryDataset(case_ids=splits["val"], **dataset_settings)
-    test_ds = BraTSBinaryDataset(case_ids=splits["test"], **dataset_settings)
+    val_ds = BraTSBinaryDataset(case_ids=splits["val"], augment=False, **dataset_settings)
+    test_ds = BraTSBinaryDataset(case_ids=splits["test"], augment=False, **dataset_settings)
     train_loader = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=0)
 
     # RQ1 sets the input channels. RQ2 sets the loss on the output logits.
@@ -116,7 +135,7 @@ def main() -> None:
         out_channels=1,
         features=FEATURES,
         dropout=DROPOUT,
-    ).to(DEVICE)
+    ).to(device)
     total_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
     criterion = get_loss_fn(LOSS)
@@ -125,7 +144,7 @@ def main() -> None:
 
     config = {
         "run_name": run_name,
-        "device": str(DEVICE),
+        "device": str(device),
         "data_root": str(data_root),
         "use_cache": USE_CACHE,
         "modalities": mod_names,
@@ -157,14 +176,13 @@ def main() -> None:
     start_time = time.time()
 
     for epoch in range(1, EPOCHS + 1):
-        train_loss = train_one_epoch(model, train_loader, criterion, optimizer, DEVICE)
+        train_loss = train_one_epoch(model, train_loader, criterion, optimizer, device)
+        # Record the learning rate used during this epoch before stepping the schedule.
         current_lr = optimizer.param_groups[0]["lr"]
         scheduler.step()
 
         # Patient-level 3D validation
-        val_res = evaluate_patients(
-            model, val_ds, criterion, DEVICE, batch_size=BATCH_SIZE * 2, threshold=THRESHOLD
-        )
+        val_res = evaluate_patients(model, val_ds, criterion, device, threshold=THRESHOLD)
 
         record = {
             "epoch": epoch,
@@ -203,10 +221,8 @@ def main() -> None:
 
     # Score the selected checkpoint once on the held-out test patients.
     print("\nEvaluating best checkpoint on held-out TEST set...")
-    model.load_state_dict(torch.load(run_dir / "best_model.pt", map_location=DEVICE, weights_only=True))
-    test_res = evaluate_patients(
-        model, test_ds, criterion, DEVICE, batch_size=BATCH_SIZE * 2, threshold=THRESHOLD
-    )
+    model.load_state_dict(torch.load(run_dir / "best_model.pt", map_location=device, weights_only=True))
+    test_res = evaluate_patients(model, test_ds, criterion, device, threshold=THRESHOLD)
     test_res["training_seconds"] = round(elapsed, 1)
     test_res["best_val_dice"] = round(best_val_dice, 5)
 

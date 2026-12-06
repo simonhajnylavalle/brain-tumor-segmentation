@@ -1,12 +1,11 @@
-"""Preprocess a patient MRI, then construct slice-level examples for whole-tumor segmentation."""
-
-from __future__ import annotations
+"""Load and preprocess BraTS MRI scans, then construct 2D slice examples for whole-tumor segmentation."""
 
 import json
 import random
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
+import nibabel as nib
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -16,14 +15,15 @@ from cache import PatientSliceReader, prepare_cache
 
 
 def normalize_volume_brain_only(vol_4d: np.ndarray) -> np.ndarray:
-    """Standardize each modality using its positive voxels across the full 3D scan."""
+    """Standardize each modality using its positive (in-brain) voxels across the full 3D scan."""
     normalized = np.zeros_like(vol_4d, dtype=np.float32)
     for channel in range(vol_4d.shape[-1]):
         intensities = vol_4d[..., channel]
+        # Raw BraTS scans are skull-stripped, so background is 0 and brain tissue is > 0.
         brain = intensities > 0
         if brain.any():
             values = intensities[brain]
-            normalized[..., channel][brain] = (values - values.mean()) / (values.std() + 1e-8)
+            normalized[brain, channel] = (values - values.mean()) / (values.std() + 1e-8)
     return normalized
 
 
@@ -33,17 +33,18 @@ def preprocess_patient(
     slice_range: tuple[int, int] = (30, 125),
     image_size: int = 128,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return MRI (slice, modality, X, Y) and integer labels (slice, X, Y).
+    """Return MRI (slice, modality, H, W) and integer labels (slice, H, W).
 
-    Raw MSD images have shape (240, 240, 155, 4) and labels (240, 240, 155).
-    By default, we retain 95 axial slices and resize each from 240 × 240
-    to 128 × 128, giving image shape (95, 4, 128, 128).
-    The upper Z bound is exclusive. Slice zero in the result corresponds to
-    the first retained Z index in the source scan.
+    Raw MSD images have shape (240, 240, 155, 4) = (X, Y, Z, modality) and labels
+    have shape (240, 240, 155) = (X, Y, Z). Retaining slices 30..124 and resizing
+    each plane from 240 x 240 to 128 x 128 produces image shape (95, 4, 128, 128).
+    The upper Z bound is exclusive; slice 0 in the output corresponds to first_z.
     """
     image = normalize_volume_brain_only(image)
 
     first_z, stop_z = slice_range
+    # Move axial slice first and modality second: (X, Y, Z, C) -> (Z, C, X, Y).
+    # .copy() makes the slice stack contiguous in memory and releases the full 155-slice scan.
     image = image[:, :, first_z:stop_z, :].transpose(2, 3, 0, 1).copy()
     labels = labels[:, :, first_z:stop_z].transpose(2, 0, 1).copy()
 
@@ -51,16 +52,33 @@ def preprocess_patient(
     if image.shape[-2:] == size:
         return image, labels
 
-    # Bilinear interpolation blends MRI intensities between neighboring pixels.
+    # Bilinear interpolation blends continuous MRI intensities between neighboring pixels.
     resized_image = F.interpolate(
         torch.from_numpy(image), size=size, mode="bilinear", align_corners=False
     )
 
-    # Nearest-neighbor assigns an existing tissue label to each output pixel.
-    # PyTorch's resize expects a channel dimension even for a single label map.
+    # Nearest-neighbor preserves discrete integer tissue classes (0, 1, 2, 3).
+    # F.interpolate expects 4D tensors (N, C, H, W), so we temporarily add a channel axis.
     label_tensor = torch.from_numpy(labels).unsqueeze(1).float()
     resized_labels = F.interpolate(label_tensor, size=size, mode="nearest").squeeze(1)
     return resized_image.numpy(), resized_labels.numpy().astype(np.uint8)
+
+
+def load_patient_nifti(
+    root_dir: Path,
+    case_id: str,
+    slice_range: tuple[int, int] = (30, 125),
+    image_size: int = 128,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Read one patient's raw NIfTI image and label pair, then apply preprocess_patient."""
+    image = nib.load(root_dir / "imagesTr" / f"{case_id}.nii.gz")
+    labels = nib.load(root_dir / "labelsTr" / f"{case_id}.nii.gz")
+    return preprocess_patient(
+        np.asarray(image.dataobj, dtype=np.float32),
+        np.asarray(labels.dataobj, dtype=np.uint8),
+        slice_range,
+        image_size,
+    )
 
 
 # Position in this tuple is the MRI channel index in Task01_BrainTumour.
@@ -69,7 +87,7 @@ MODALITY_MAP = {name.lower(): index for index, name in enumerate(MODALITY_NAMES)
 
 
 def parse_modalities(modalities: Sequence[str]) -> tuple[list[int], list[str]]:
-    """Convert modality names (e.g. ['flair', 't1gd']) to channel indices and labels."""
+    """Convert modality names (e.g. ['flair', 't1gd']) to channel indices and canonical labels."""
     if not modalities:
         raise ValueError("Specify at least one modality (e.g. 'flair', 't1gd').")
     indices: list[int] = []
@@ -87,12 +105,12 @@ def parse_modalities(modalities: Sequence[str]) -> tuple[list[int], list[str]]:
 
 
 def whole_tumor_mask(labels: np.ndarray) -> np.ndarray:
-    """Classes 1 (edema), 2 (non-enhancing tumor), and 3 (enhancing tumor) are foreground."""
+    """Classes 1 (edema), 2 (non-enhancing tumor), and 3 (enhancing tumor) form whole tumor."""
     return labels > 0
 
 
 class BraTSBinaryDataset(Dataset):
-    """Index retained slices consecutively within each patient in case_ids."""
+    """Index retained axial slices consecutively across all patients in case_ids."""
 
     def __init__(
         self,
@@ -112,28 +130,32 @@ class BraTSBinaryDataset(Dataset):
         self.image_size = image_size
         self.augment = augment
 
+        def load_patient(case_id: str) -> tuple[np.ndarray, np.ndarray]:
+            return load_patient_nifti(self.root_dir, case_id, slice_range, image_size)
+
         self.cache_dir = None
         if cache_dir is not None:
-            self.cache_dir = prepare_cache(self.root_dir, self.case_ids, cache_dir, slice_range, image_size)
-        self._slice_reader = PatientSliceReader(self.root_dir, self.cache_dir, slice_range, image_size)
+            self.cache_dir = prepare_cache(self.case_ids, cache_dir, load_patient)
+        self._slice_reader = PatientSliceReader(self.cache_dir, load_patient)
 
     def __len__(self) -> int:
         return len(self.case_ids) * self.slices_per_volume
 
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor]:
         """Return one float32 image (channels, H, W) and binary mask (1, H, W)."""
-        patient_index, slice_index = divmod(idx, self.slices_per_volume)
+        patient_index = idx // self.slices_per_volume
+        slice_index = idx % self.slices_per_volume
         images, labels = self._slice_reader.read(self.case_ids[patient_index])
 
-        selected = images[slice_index, self.modality_indices]
-        image = torch.from_numpy(selected.astype(np.float32, copy=False))
+        selected = np.array(images[slice_index, self.modality_indices], dtype=np.float32)
+        image = torch.from_numpy(selected)
         mask = torch.from_numpy(whole_tumor_mask(labels[slice_index])).unsqueeze(0).float()
         if self.augment:
             image, mask = self._augment_pair(image, mask)
         return image, mask
 
     def get_patient_volume(self, case_id: str) -> tuple[torch.Tensor, np.ndarray]:
-        """Return every selected slice and its original tissue labels for patient-level scoring."""
+        """Return all retained slices and original integer tissue labels for one patient."""
         images, labels = self._slice_reader.read(case_id)
         selected = np.array(images[:, self.modality_indices], dtype=np.float32)
         return torch.from_numpy(selected), np.array(labels, dtype=np.uint8)
@@ -142,7 +164,7 @@ class BraTSBinaryDataset(Dataset):
     def _augment_pair(
         img: torch.Tensor, mask: torch.Tensor
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Flip both tensors together and jitter only the nonzero MRI intensities."""
+        """Flip image and mask together along either axial axis, then jitter brain intensities."""
         if torch.rand(1).item() < 0.5:
             img = torch.flip(img, dims=[2])
             mask = torch.flip(mask, dims=[2])
@@ -150,7 +172,8 @@ class BraTSBinaryDataset(Dataset):
             img = torch.flip(img, dims=[1])
             mask = torch.flip(mask, dims=[1])
         if torch.rand(1).item() < 0.5:
-            # Mild brightness/contrast jitter on non-zero brain pixels only
+            # Mild per-channel scale (0.9..1.1) and shift (-0.1..0.1) on brain pixels only.
+            # After Z-scoring, roughly half of brain pixels are negative, so we check != 0 (not > 0).
             scale = 1.0 + (torch.rand(img.shape[0], 1, 1) * 0.2 - 0.1)
             shift = torch.rand(img.shape[0], 1, 1) * 0.2 - 0.1
             brain = img != 0
@@ -167,8 +190,7 @@ def get_patient_splits(
     seed: int = 42,
     split_file: str | Path | None = None,
 ) -> dict[str, list[str]]:
-    """
-    Create or load a fixed, deterministic patient-level train / val / test split.
+    """Create or load a fixed, deterministic patient-level train / val / test split.
 
     Always splits by patient ID (never by slice) to prevent data leakage across splits.
     """
@@ -180,7 +202,7 @@ def get_patient_splits(
 
     root_dir = Path(root_dir)
     if split_file is None:
-        split_file = Path(__file__).parent / f"splits_{num_cases}_seed{seed}.json"
+        split_file = Path(__file__).resolve().parent / f"splits_{num_cases}_seed{seed}.json"
     split_file = Path(split_file)
 
     if split_file.exists():

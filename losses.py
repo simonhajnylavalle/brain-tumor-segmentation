@@ -6,8 +6,6 @@ All losses take:
   - targets: float32 tensor of shape `(B, 1, H, W)` with binary values `{0.0, 1.0}`
 """
 
-from __future__ import annotations
-
 import torch
 import torch.nn as nn
 
@@ -16,8 +14,9 @@ class BinarySoftDiceLoss(nn.Module):
     """
     Batch-level differentiable Soft Dice Loss for imbalanced binary segmentation.
 
-    Summing over `(B, H, W)` stabilizes training when individual 2D slices contain
-    no tumor pixels, and `smooth` prevents division by zero on all-empty batches.
+    Pooling all pixels across the mini-batch stabilizes training when individual
+    2D slices contain no tumor pixels, and `smooth` prevents division by zero on
+    all-empty batches.
     """
 
     def __init__(self, smooth: float = 1e-5):
@@ -26,12 +25,11 @@ class BinarySoftDiceLoss(nn.Module):
 
     def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         probs = torch.sigmoid(logits)
-        # Pool slices, rows, and columns so the batch contributes one foreground Dice.
-        dims = (0, 2, 3)
-        intersection = torch.sum(probs * targets, dim=dims)
-        cardinality = torch.sum(probs + targets, dim=dims)
+        # Pool every pixel in the (B, 1, H, W) batch into one foreground Dice score.
+        intersection = torch.sum(probs * targets)
+        cardinality = torch.sum(probs + targets)
         dice_score = (2.0 * intersection + self.smooth) / (cardinality + self.smooth)
-        return (1.0 - dice_score).mean()
+        return 1.0 - dice_score
 
 
 class BCEDiceLoss(nn.Module):
@@ -41,6 +39,7 @@ class BCEDiceLoss(nn.Module):
         super().__init__()
         self.bce_weight = bce_weight
         self.dice_weight = dice_weight
+        # BCEWithLogitsLoss applies sigmoid internally for numerical stability.
         self.bce = nn.BCEWithLogitsLoss()
         self.dice = BinarySoftDiceLoss(smooth=smooth)
 

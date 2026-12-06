@@ -9,7 +9,7 @@ Start at the top of [train.py](train.py). The run settings define the experiment
 ### 1. Prepare the patients
 
 - **Patient IDs** come from `get_patient_splits()`. Keeping every slice from a patient in one split prevents leakage between training and testing. [dataset.py](dataset.py) · [Saved split](splits_150_seed42.json)
-- **Scan storage.** On a cache miss, `read_patient()` reads NIfTI images and labels and calls `dataset.preprocess_patient()`. Caching all four transformed MRI channels lets different experiments reuse one preprocessing pass. [cache.py](cache.py)
+- **Scan storage.** On a cache miss, `load_patient_nifti()` reads the raw NIfTI image and label pair and calls `preprocess_patient()` in [dataset.py](dataset.py). `prepare_cache()` and `PatientSliceReader` in [cache.py](cache.py) save all four preprocessed MRI channels as `.npy` files once and memory-map them across epochs and experiments.
 
 ### 2. Turn one scan into training examples
 
@@ -18,9 +18,9 @@ Both `preprocess_patient()` and the slice dataset live in [dataset.py](dataset.p
 | Operation | What happens with the defaults |
 | --- | --- |
 | Normalize | For each modality, compute mean and standard deviation over positive voxels of the patient's full scan. Standardize those voxels with `(x − mean) / (std + 1e−8)`. Set the rest to zero. |
-| Axial slice extraction | In `preprocess_patient()`, `image[:, :, first_z:stop_z, :]` selects the range along the third axis (z). The default `30:125` keeps 95 planes, z = 30 through 124. The next line selects the same planes from the labels. [See the extraction](dataset.py#L47) |
+| Axial slice extraction | In `preprocess_patient()`, `image[:, :, first_z:stop_z, :]` selects the range along the third axis (z). The default `30:125` keeps 95 planes, z = 30 through 124. The next line selects the same planes from the labels. [See the extraction](dataset.py#L48) |
 | Rearrange and resize | On the same line, `.transpose(2, 3, 0, 1)` puts slices first and MRI channels second. Resize MRI with bilinear interpolation and labels with nearest-neighbor to preserve tissue IDs. The image stack is now `(95, 4, 128, 128)`. |
-| Retrieve one training slice | In `__getitem__`, `images[slice_index, self.modality_indices]` picks one retained plane and its channels. Index 0 within a patient's stack corresponds to source z = 30. With FLAIR + T1gd, this returns an image `(2, 128, 128)` and a whole-tumor mask `(1, 128, 128)` from `labels[slice_index] > 0`. [See the lookup](dataset.py#L128) |
+| Retrieve one training slice | In `__getitem__`, `images[slice_index, self.modality_indices]` picks one retained plane and its channels. Index 0 within a patient's stack corresponds to source z = 30. With FLAIR + T1gd, this returns an image `(2, 128, 128)` and a whole-tumor mask `(1, 128, 128)` from `labels[slice_index] > 0`. [See the lookup](dataset.py#L150) |
 | Augment | During training, flip the image and mask together. Random intensity changes apply only to nonzero MRI pixels. |
 
 ### 3. Follow one batch through the training loop
@@ -34,7 +34,7 @@ Both `preprocess_patient()` and the slice dataset live in [dataset.py](dataset.p
 
 ### 4. Score and inspect the model
 
-`evaluate_patients()` applies sigmoid and a threshold to each slice's logits. It stacks the binary masks in order and measures overlap (Dice) per patient. After each epoch, `train.py` keeps the checkpoint with the highest mean validation Dice. It tests that checkpoint once. [evaluation.py](evaluation.py)
+`evaluate_patients()` passes each patient's full retained slice stack through the model, computes patient-level loss, applies sigmoid and a threshold, and measures 3D overlap (Dice) per patient. After each epoch, `train.py` keeps the checkpoint with the highest mean validation Dice, then tests that checkpoint once. [evaluation.py](evaluation.py)
 
 `save_training_curves()` turns the epoch history into a figure. The same module provides `explore`, `predict`, and `compare` commands for inspecting scans and predictions. [visualize.py](visualize.py)
 
