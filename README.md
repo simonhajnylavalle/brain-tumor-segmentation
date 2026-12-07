@@ -1,5 +1,7 @@
 # Whole-tumor segmentation with a 2D U-Net
 
+> **Interactive presentation (GitHub Pages):** [Open the full 30-slide deck](https://simonhajnylavalle.github.io/brain-tumor-segmentation/) — includes interactive convolution/U-Net inspectors and a WebGL 3D BraTS tumor viewer (press `M` for the slide index).
+
 The network outlines a brain tumor on axial MRI. It learns from shuffled 2D **slices**. Evaluation puts the predictions back in slice order and scores each **patient**.
 
 ## Read one run in execution order
