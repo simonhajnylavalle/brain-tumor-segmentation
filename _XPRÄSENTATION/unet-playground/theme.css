@@ -1003,34 +1003,55 @@
 /* ---------- Specimen Plates & Chapter I Grids ---------- */
 /* The two arrays in one labeled patient, sampled at a common voxel. */
 #target .voxel-record {
-  margin-top: 20px;
+  margin-top: 18px;
   border-top: 2px solid var(--ink);
 }
 #target .voxel-record > div {
   display: grid;
-  grid-template-columns: 20% 24% 28% 28%;
-  padding: 9px 0;
-  font-size: 17px;
+  grid-template-columns: 24% 18% 23% 35%;
+  align-items: center;
+  padding: 8px 0;
+  font-size: 15px;
   border-bottom: 1px solid var(--rule);
 }
+#target .voxel-record .disk-file {
+  font: 600 13.8px/1.35 var(--font-mono);
+  color: var(--ink);
+}
+#target .voxel-record .disk-file em {
+  font-family: var(--font-serif);
+  font-size: 15px;
+}
 #target .voxel-record > div:first-child {
-  font: 12px var(--font-mono);
+  font: 11.5px var(--font-mono);
   color: var(--muted);
-  letter-spacing: .045em;
+  letter-spacing: .04em;
   text-transform: uppercase;
 }
 #target .voxel-record [role=cell]:nth-child(2),
 #target .voxel-record [role=cell]:last-child {
-  font: 16px/1.45 var(--font-mono);
+  font: 14.5px/1.4 var(--font-mono);
 }
 #target .voxel-record [role=cell]:last-child {
   color: var(--ikb);
 }
-#target .patient-pairs p {
-  margin: 16px 0 23px;
-  font-size: 17px;
+#target .voxel-record .idx-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-#target .specimen-line { font-size: 12px; }
+#target .voxel-record .idx-stack small {
+  font: 12px var(--font-sans);
+  color: var(--muted);
+}
+#target .patient-pairs p {
+  margin: 12px 0 0;
+  font-size: 16px;
+}
+#target .specimen-line {
+  font-size: 12px;
+  margin: 10px 0 10px;
+}
 
 .specimen-line {
   display: flex;

@@ -1411,34 +1411,55 @@ color: var(--ikb);
 
 
 #target .voxel-record {
-margin-top: 20px;
+margin-top: 18px;
 border-top: 2px solid var(--ink);
 }
 #target .voxel-record > div {
 display: grid;
-grid-template-columns: 20% 24% 28% 28%;
-padding: 9px 0;
-font-size: 17px;
+grid-template-columns: 24% 18% 23% 35%;
+align-items: center;
+padding: 8px 0;
+font-size: 15px;
 border-bottom: 1px solid var(--rule);
 }
+#target .voxel-record .disk-file {
+font: 600 13.8px/1.35 var(--font-mono);
+color: var(--ink);
+}
+#target .voxel-record .disk-file em {
+font-family: var(--font-serif);
+font-size: 15px;
+}
 #target .voxel-record > div:first-child {
-font: 12px var(--font-mono);
+font: 11.5px var(--font-mono);
 color: var(--muted);
-letter-spacing: .045em;
+letter-spacing: .04em;
 text-transform: uppercase;
 }
 #target .voxel-record [role=cell]:nth-child(2),
 #target .voxel-record [role=cell]:last-child {
-font: 16px/1.45 var(--font-mono);
+font: 14.5px/1.4 var(--font-mono);
 }
 #target .voxel-record [role=cell]:last-child {
 color: var(--ikb);
 }
-#target .patient-pairs p {
-margin: 16px 0 23px;
-font-size: 17px;
+#target .voxel-record .idx-stack {
+display: flex;
+flex-direction: column;
+gap: 2px;
 }
-#target .specimen-line { font-size: 12px; }
+#target .voxel-record .idx-stack small {
+font: 12px var(--font-sans);
+color: var(--muted);
+}
+#target .patient-pairs p {
+margin: 12px 0 0;
+font-size: 16px;
+}
+#target .specimen-line {
+font-size: 12px;
+margin: 10px 0 10px;
+}
 .specimen-line {
 display: flex;
 align-items: center;
@@ -5043,15 +5064,7 @@ RQ1: Does FLAIR + T1gd outperform single-modality MRI?<br>RQ2: Do Soft Dice &amp
 </section>
 <section id="target" class="slide level2" data-chapter="I — Preprocessing &amp; tensor organization" data-part="I" data-topic="01 / BraTS dataset">
 <h2><em>BraTS</em> dataset</h2>
-<p>Each labeled patient in MSD Task01 has <strong>two aligned NIfTI files</strong>. One voxel pairs four MRI intensities with one tissue label.</p>
-<div class="voxel-record" role="table" aria-label="Two files for patient BRATS_263, sampled at the same position">
-  <div role="row"><span role="columnheader">On disk (MSD)</span><span role="columnheader">Array shape</span><span role="columnheader">Values per voxel</span><span role="columnheader">BRATS_263 · voxel (70, 110, 54)</span></div>
-  <div role="row"><b role="rowheader">MRI volume <em>X</em></b><span role="cell">(240, 240, 155, 4)</span><span role="cell">(FLAIR, T1w, T1gd, T2w)</span><span role="cell">(886, 931, 1418, 773)</span></div>
-  <div role="row"><b role="rowheader">Label volume <em>Y</em></b><span role="cell">(240, 240, 155)</span><span role="cell">One class in {0, 1, 2, 3}</span><span role="cell">3 · enhancing tumor</span></div>
-</div>
-<div class="patient-pairs">
-<p><strong>After loading</strong>   484 labeled pairs   <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>𝒟</mi><mrow><mi mathvariant="normal">t</mi><mi mathvariant="normal">r</mi></mrow></msub><mo>=</mo><mo stretchy="false" form="prefix">{</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>,</mo><msub><mi>Y</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">)</mo><msubsup><mo stretchy="false" form="postfix">}</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mn>484</mn></msubsup></mrow><annotation encoding="application/x-tex">\mathcal D_{\mathrm{tr}}=\{(X_i,Y_i)\}_{i=1}^{484}</annotation></semantics></math>  ·  266 unlabeled scans   <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>𝒟</mi><mrow><mi mathvariant="normal">t</mi><mi mathvariant="normal">s</mi></mrow></msub><mo>=</mo><mo stretchy="false" form="prefix">{</mo><msub><mi>X</mi><mi>j</mi></msub><msubsup><mo stretchy="false" form="postfix">}</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mn>266</mn></msubsup></mrow><annotation encoding="application/x-tex">\mathcal D_{\mathrm{ts}}=\{X_j\}_{j=1}^{266}</annotation></semantics></math></p>
-</div>
+<p>Each labeled patient has two matching <code>.nii.gz</code> files on one 1 mm grid: <code>imagesTr/</code> (4 stacked MRIs) and <code>labelsTr/</code> (expert mask).</p>
 <div class="specimen-line">
 <b>BRATS_263</b><span>Axial slice z = 54</span><span>Native 240 × 240 px</span><span>Held-out test case · 25 of 150 selected patients</span>
 </div>
@@ -5092,6 +5105,14 @@ RQ1: Does FLAIR + T1gd outperform single-modality MRI?<br>RQ2: Do Soft Dice &amp
 <b>Whole-tumor mask</b><span>Merges <code>{1, 2, 3}</code> via <code>labels &gt; 0</code> into one binary target (<em>3,639 px</em>).</span>
 </figcaption>
 </figure>
+</div>
+<div class="voxel-record" role="table" aria-label="Matching imagesTr and labelsTr NIfTI files for patient BRATS_263">
+  <div role="row"><span role="columnheader">File on disk</span><span role="columnheader">Array shape (X × Y × Z × C)</span><span role="columnheader">Contents</span><span role="columnheader">Same voxel [70, 110, 54]</span></div>
+  <div role="row"><b role="rowheader" class="disk-file">imagesTr/BRATS_263.nii.gz <em>(X)</em></b><span role="cell">240 × 240 × 155 × 4</span><span role="cell">c = 0..3 · FLAIR, T1w, T1gd, T2w</span><span role="cell" class="idx-stack"><span>X[…, 0] = 886 <small>(FLAIR)</small> · X[…, 2] = 1418 <small>(T1gd)</small></span><span>X[…, :] = (886, 931, 1418, 773) <small>all 4 ch</small></span></span></div>
+  <div role="row"><b role="rowheader" class="disk-file">labelsTr/BRATS_263.nii.gz <em>(Y)</em></b><span role="cell">240 × 240 × 155</span><span role="cell">One class in {0, 1, 2, 3}</span><span role="cell">Y[70, 110, 54] = 3 · enhancing tumor</span></div>
+</div>
+<div class="patient-pairs">
+<p><strong>On disk (MSD)</strong>   <code>imagesTr</code> + <code>labelsTr</code>: 484 labeled pairs <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>𝒟</mi><mrow><mi mathvariant="normal">t</mi><mi mathvariant="normal">r</mi></mrow></msub><mo>=</mo><mo stretchy="false" form="prefix">{</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>,</mo><msub><mi>Y</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">)</mo><msubsup><mo stretchy="false" form="postfix">}</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mn>484</mn></msubsup></mrow><annotation encoding="application/x-tex">\mathcal D_{\mathrm{tr}}=\{(X_i,Y_i)\}_{i=1}^{484}</annotation></semantics></math>  ·  <code>imagesTs</code>: 266 unlabeled scans (no <code>labelsTs</code>)</p>
 </div>
 <div class="choice">
 <p><strong>One training pair <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(x,y)</annotation></semantics></math></strong> <code>dataset.py</code> selects <em>FLAIR + T1gd</em> for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math> (2 × 128 × 128) and merges <code>labels &gt; 0</code> into one <em>whole-tumor mask</em> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math> (1 × 128 × 128).</p>

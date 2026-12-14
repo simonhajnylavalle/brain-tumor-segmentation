@@ -1,18 +1,6 @@
 ## *BraTS* dataset {#target data-chapter="I — Preprocessing & tensor organization" data-part="I" data-topic="01 / BraTS dataset"}
 
-Each labeled patient in MSD Task01 has **two aligned NIfTI files**. One voxel pairs four MRI intensities with one tissue label.
-
-```{=html}
-<div class="voxel-record" role="table" aria-label="Two files for patient BRATS_263, sampled at the same position">
-  <div role="row"><span role="columnheader">On disk (MSD)</span><span role="columnheader">Array shape</span><span role="columnheader">Values per voxel</span><span role="columnheader">BRATS_263 · voxel (70, 110, 54)</span></div>
-  <div role="row"><b role="rowheader">MRI volume <em>X</em></b><span role="cell">(240, 240, 155, 4)</span><span role="cell">(FLAIR, T1w, T1gd, T2w)</span><span role="cell">(886, 931, 1418, 773)</span></div>
-  <div role="row"><b role="rowheader">Label volume <em>Y</em></b><span role="cell">(240, 240, 155)</span><span role="cell">One class in {0, 1, 2, 3}</span><span role="cell">3 · enhancing tumor</span></div>
-</div>
-```
-
-::: {.patient-pairs}
-**After loading** &nbsp; 484 labeled pairs &nbsp; $\mathcal D_{\mathrm{tr}}=\{(X_i,Y_i)\}_{i=1}^{484}$ &emsp;·&emsp; 266 unlabeled scans &nbsp; $\mathcal D_{\mathrm{ts}}=\{X_j\}_{j=1}^{266}$
-:::
+Each labeled patient has two matching `.nii.gz` files on one 1 mm grid: `imagesTr/` (4 stacked MRIs) and `labelsTr/` (expert mask).
 
 <div class="specimen-line"><b>BRATS_263</b><span>Axial slice z = 54</span><span>Native 240 × 240 px</span><span>Held-out test case · 25 of 150 selected patients</span></div>
 
@@ -24,6 +12,18 @@ Each labeled patient in MSD Task01 has **two aligned NIfTI files**. One voxel pa
 <figure><img src="../../_figures/BRATS_263/expert.png" alt="Expert 3-class segmentation overlaid on FLAIR"><figcaption><b>Expert labels</b><span class="tissue"><i class="ed"></i>1 · Edema (1,999 px)</span><span class="tissue"><i class="ne"></i>2 · Non-enh (505 px)</span><span class="tissue"><i class="en"></i>3 · Enh. (1,135 px)</span></figcaption></figure>
 <figure class="truth"><img src="../../_figures/BRATS_263/whole-tumor.png" alt="Binary whole-tumor target mask merging all three expert classes"><figcaption><b>Whole-tumor mask</b><span>Merges <code>{1, 2, 3}</code> via <code>labels &gt; 0</code> into one binary target (<em>3,639 px</em>).</span></figcaption></figure>
 </div>
+
+```{=html}
+<div class="voxel-record" role="table" aria-label="Matching imagesTr and labelsTr NIfTI files for patient BRATS_263">
+  <div role="row"><span role="columnheader">File on disk</span><span role="columnheader">Array shape (X × Y × Z × C)</span><span role="columnheader">Contents</span><span role="columnheader">Same voxel [70, 110, 54]</span></div>
+  <div role="row"><b role="rowheader" class="disk-file">imagesTr/BRATS_263.nii.gz <em>(X)</em></b><span role="cell">240 × 240 × 155 × 4</span><span role="cell">c = 0..3 · FLAIR, T1w, T1gd, T2w</span><span role="cell" class="idx-stack"><span>X[…, 0] = 886 <small>(FLAIR)</small> · X[…, 2] = 1418 <small>(T1gd)</small></span><span>X[…, :] = (886, 931, 1418, 773) <small>all 4 ch</small></span></span></div>
+  <div role="row"><b role="rowheader" class="disk-file">labelsTr/BRATS_263.nii.gz <em>(Y)</em></b><span role="cell">240 × 240 × 155</span><span role="cell">One class in {0, 1, 2, 3}</span><span role="cell">Y[70, 110, 54] = 3 · enhancing tumor</span></div>
+</div>
+```
+
+::: {.patient-pairs}
+**On disk (MSD)** &nbsp; `imagesTr` + `labelsTr`: 484 labeled pairs $\mathcal D_{\mathrm{tr}}=\{(X_i,Y_i)\}_{i=1}^{484}$ &emsp;·&emsp; `imagesTs`: 266 unlabeled scans (no `labelsTs`)
+:::
 
 ::: {.choice}
 **One training pair $(x,y)$** `dataset.py` selects *FLAIR + T1gd* for $x$ (2 × 128 × 128) and merges `labels > 0` into one *whole-tumor mask* $y$ (1 × 128 × 128).
