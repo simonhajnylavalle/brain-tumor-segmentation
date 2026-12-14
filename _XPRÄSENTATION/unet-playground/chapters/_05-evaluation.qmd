@@ -261,36 +261,40 @@ Decomposing 3D Dice into *precision* and *recall* across all 25 test patients ex
 **Clinical lesson** Identical Dice drops hide *opposite surgical risks*: under-segmentation risks leaving residual tumor behind, while over-segmentation risks irradiating or resecting healthy eloquent brain!
 :::
 
-## Further possible *experiments* {#takeaways data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="07 / Further experiments"}
+## Limitations and *next steps* {#takeaways data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="07 / Limitations and next steps"}
 
-Four concrete extensions addressing the statistical, volumetric, clinical, and representational limits of our compact 2D U-Net.
+With hybrid loss, adding T1gd to FLAIR raised mean Dice by *2.82 points*. With both inputs, Soft Dice scored *2.21 points* above BCE.
 
-<div class="future-grid">
-<div class="future-card">
-<div class="future-head"><span class="future-num">01</span><h3>Statistical power</h3></div>
-<p class="future-why"><b>Current limit:</b> One fixed split (<code>SEED = 42</code>, $n = 25$ test cases) cannot separate <code>+0.62</code> pt differences (Soft Dice vs. Hybrid).</p>
-<p class="future-next"><b>Next experiment:</b> Run <em>5-fold patient cross-validation</em> across all 484 labeled BraTS scans with multiple random seeds, paired Wilcoxon tests, and 95% confidence intervals.</p>
+<div class="outlook">
+<div class="study-result">
+<div class="result-tag">Our best test result</div>
+<h3>2D U-Net</h3>
+<p>FLAIR + T1gd · Soft Dice loss</p>
+<div class="study-score">0.8392</div>
+<p>Mean whole-tumor Dice<br>25 held-out patients</p>
+<div class="external-result">
+<div class="result-tag">External reference</div>
+<p>The <a href="https://www.med.upenn.edu/cbica/brats2020/rankings.html" target="_blank" rel="noopener">BraTS 2020 winner</a>, an nnU-Net ensemble, scored <a href="https://arxiv.org/abs/2011.00848" target="_blank" rel="noopener">0.8895</a> on whole-tumor Dice.</p>
+<p>Different patients and scoring grids rule out a direct comparison.</p>
 </div>
-
-<div class="future-card">
-<div class="future-head"><span class="future-num">02</span><h3>2.5D &amp; 3D U-Net</h3></div>
-<p class="future-why"><b>Current limit:</b> Independent 2D axial slices ignore <code>z − 1</code> and <code>z + 1</code> anatomical continuity, contributing to isolated false-positive halos (e.g., <code>BRATS_321</code>).</p>
-<p class="future-next"><b>Next experiment:</b> Stack 3–5 adjacent slices as input channels (<em>2.5D U-Net</em>) at low memory cost, then scale to patch-based <em>3D U-Net</em> (<code>Conv3d</code>) over isotropic 1 mm³ context.</p>
 </div>
-
-<div class="future-card">
-<div class="future-head"><span class="future-num">03</span><h3>Multi-class clinical targets</h3></div>
-<p class="future-why"><b>Current limit:</b> Merging <code>labels &gt; 0</code> into one whole-tumor mask hides the surgical boundary between resectable core and peritumoral edema.</p>
-<p class="future-next"><b>Next experiment:</b> Change <code>out_channels=1</code> → <code>4</code> (<code>+51</code> head weights) with softmax + multi-class Dice/CE to segment <em>Edema (1)</em>, <em>Non-enhancing (2)</em>, and <em>Enhancing (3)</em> directly.</p>
-</div>
-
-<div class="future-card is-accent">
-<div class="future-head"><span class="future-num">04</span><h3>Fine-tuning large pretrained U-Nets</h3></div>
-<p class="future-why"><b>Current limit:</b> Training <code>1.94M</code> parameters from scratch on 100 patients constrains feature richness and triggers early overfitting (epochs 2–6).</p>
-<p class="future-next"><b>Next experiment:</b> Fine-tune a large pretrained encoder–decoder (e.g., <em>nnU-Net</em>, pretrained <code>ConvNeXt</code>/<code>ResNet</code> backbones, or self-supervised 3D medical weights) with frozen-encoder warmup.</p>
+<div class="next-studies">
+<div><span>01</span><h3>nnU-Net v2</h3><p>Repeat the three MRI input experiments on our split and scoring grid. We prepared the code but have not run this benchmark.</p></div>
+<div><span>02</span><h3>2.5D and 3D U-Net</h3><p>Use neighboring slices to predict the center slice (2.5D). Then train a 3D U-Net on patches that span several slices.</p></div>
+<div><span>03</span><h3>Fine-tuning</h3><p>Fine-tune a larger U-Net pretrained on MRI. Compare it with the same architecture trained from scratch on our 100 patients.</p></div>
+<div><span>04</span><h3>Multiclass masks</h3><p>Predict background, edema, non-enhancing tumor and enhancing tumor separately. Report Dice for each tumor class.</p></div>
+<div><span>05</span><h3>Vision transformers</h3><p>Compare <a href="https://arxiv.org/abs/2201.01266" target="_blank" rel="noopener">Swin UNETR</a> with a 3D U-Net. Match the MRI inputs, patient split, pretraining and training budget.</p></div>
 </div>
 </div>
 
 ::: {.choice}
-**Navigate freely** Press `M` (or click *INDEX [M]* top-right) to jump to any stage of the 5-column pipeline map, run the interactive labs, or orbit *BRATS_263* in 3D.
+**First priority** With one split and one seed, the *0.62-point* lead of Soft Dice over the hybrid loss is uncertain. Repeat the comparison across patient splits and seeds.
+:::
+
+::: {.notes}
+For the input comparison we held the hybrid loss fixed. For the loss comparison we held both inputs fixed. Our best observed mean whole-tumor Dice was 0.8392 with Soft Dice. It beat the hybrid loss in 14 of 25 patients, while the hybrid loss led on validation. Repeat patient-level cross-validation with multiple seeds and report paired differences with confidence intervals.
+
+MIC_DKFZ won the BraTS 2020 segmentation task overall. The winning team reported 0.8895 for whole tumor. The ranking combined several regions and metrics. That external ensemble is distinct from the unrun nnU-Net v2 setup in this project. Use the same held-out patients and scoring grid for a local comparison.
+
+For transfer learning, exclude any overlap between pretraining and held-out patients. Swin UNETR uses a 3D vision transformer encoder and a convolutional decoder. Hatamizadeh et al. applied it to BraTS 2021. Compare it with a 3D U-Net under matched conditions, including pretraining, so both models have access to the same spatial context.
 :::

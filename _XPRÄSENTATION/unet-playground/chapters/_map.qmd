@@ -1,4 +1,4 @@
-## U-Net *Pipeline* {#map data-chapter="Overview — Pipeline index" data-topic="31 topics"}
+## U-Net *Pipeline* {#map data-chapter="Overview — Pipeline index" data-topic="32 topics"}
 
 ```{=html}
 <div class="map-rail" role="region" aria-label="Five-stage tensor transformation rail">
@@ -35,13 +35,14 @@
   </div>
 
   <div class="arch-col">
-    <a class="arch-col-head" href="#/doubleconv"><span class="arch-num">III</span><span class="arch-title">Architecture</span></a>
+    <a class="arch-col-head" href="#/why-unet"><span class="arch-num">III</span><span class="arch-title">Architecture</span></a>
     <ol class="arch-list">
-      <li><span class="idx">01</span><a href="#/doubleconv">DoubleConv block</a></li>
-      <li><span class="idx">02</span><a href="#/unet-shape">U-Net tensor inspector</a></li>
-      <li><span class="idx">03</span><a href="#/bottleneck">Bottleneck &amp; Dropout2d</a></li>
-      <li><span class="idx">04</span><a href="#/head-params">1×1 output head &amp; logits</a></li>
-      <li><span class="idx">05</span><a href="#/unet-ledger">Complete 32-op ledger</a></li>
+      <li><span class="idx">01</span><a href="#/why-unet">Why a 2D U-Net?</a></li>
+      <li><span class="idx">02</span><a href="#/doubleconv">DoubleConv block</a></li>
+      <li><span class="idx">03</span><a href="#/unet-shape">U-Net tensor inspector</a></li>
+      <li><span class="idx">04</span><a href="#/bottleneck">Bottleneck &amp; Dropout2d</a></li>
+      <li><span class="idx">05</span><a href="#/head-params">1×1 output head &amp; logits</a></li>
+      <li><span class="idx">06</span><a href="#/unet-ledger">Complete 32-op ledger</a></li>
     </ol>
   </div>
 
@@ -67,7 +68,7 @@
       <li><span class="idx">04</span><a href="#/loss-results">RQ2 · Loss ablation</a></li>
       <li><span class="idx">05</span><a href="#/mri-3d">Interactive 3D tumor</a></li>
       <li><span class="idx">06</span><a href="#/errors">Failure mode diagnosis</a></li>
-      <li><span class="idx">07</span><a href="#/takeaways">Further experiments</a></li>
+      <li><span class="idx">07</span><a href="#/takeaways">Limitations &amp; next steps</a></li>
     </ol>
   </div>
 </div>
