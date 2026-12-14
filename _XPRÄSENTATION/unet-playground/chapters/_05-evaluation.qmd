@@ -261,7 +261,44 @@ Decomposing 3D Dice into *precision* and *recall* across all 25 test patients ex
 **Clinical lesson** Identical Dice drops hide *opposite surgical risks*: under-segmentation risks leaving residual tumor behind, while over-segmentation risks irradiating or resecting healthy eloquent brain!
 :::
 
-## Limitations and *next steps* {#takeaways data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="07 / Limitations and next steps"}
+## Why a *2D U-Net* for this task? {#why-unet data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="07 / Why a 2D U-Net?"}
+
+The encoder uses surrounding anatomy to locate the tumor. Skip connections help the decoder trace its boundary pixel by pixel.
+
+<div class="unet-trace">
+<div class="trace-skip"><span>Skip connection · 128 × 128</span></div>
+<figure><img src="../../_figures/unet_stages/input_flair.png" alt="FLAIR slice of BRATS_263 with the expert outline added for display"><figcaption>FLAIR + T1gd<small>FLAIR shown</small></figcaption></figure>
+<figure><img src="../../_figures/unet_stages/enc1.png" alt="One full-resolution feature map from the first encoder block"><figcaption>First encoder block<small>128 × 128</small></figcaption></figure>
+<figure><img src="../../_figures/unet_stages/bottleneck.png" alt="One feature map at the coarsest scale"><figcaption>Bottleneck<small>8 × 8</small></figcaption></figure>
+<figure><img src="../../_figures/unet_stages/dec1.png" alt="One feature map after combining the last upsampled and skip features"><figcaption>Last decoder block<small>128 × 128</small></figcaption></figure>
+<figure><img src="../../_figures/unet_stages/probs.png" alt="Predicted tumor probability with the expert outline for comparison"><figcaption>Tumor probability<small>128 × 128</small></figcaption></figure>
+</div>
+<div class="trace-caption">BRATS_263 · z = 54 · Hybrid loss · Selected feature maps · Expert contours added for display</div>
+
+<div class="weight-heading">
+<h3>How many weights does our CNN save?</h3>
+<span>Same first-layer dimensions · 2 × 128 × 128 → 16 × 128 × 128</span>
+</div>
+
+<div class="weight-comparison">
+<div class="dense"><div class="patch-grid" aria-hidden="true"></div><div><h3>Fully connected</h3><strong>8.59 billion</strong><p>Each output sees every input pixel.</p></div></div>
+<div class="local"><div class="patch-grid" aria-hidden="true"></div><div><h3>Local 3 × 3, unshared</h3><strong>4.72 million</strong><p>Each location learns its own filters.</p></div></div>
+<div class="shared"><div class="patch-grid" aria-hidden="true"></div><div><h3>Our 3 × 3 convolution</h3><strong>288</strong><p>All positions share the same 16 filters.</p></div></div>
+</div>
+
+::: {.choice}
+**Why 2D?** Processing one slice at a time keeps memory use low, but the model cannot see how the tumor continues into adjacent slices. &nbsp; [U-Net, 2015](https://arxiv.org/abs/1505.04597){target="_blank" rel="noopener"}
+:::
+
+::: {.notes}
+With 100 training patients, we want to learn a useful feature once and recognize it anywhere in the brain. The three grids illustrate connectivity. Different colors denote different sets of weights. Both blue patches on the right use the same filters.
+
+Hold the input and output sizes fixed for the first layer of our two-channel model. A fully connected layer would learn 32,768 × 262,144 weights. A local layer with a separate 3 × 3 filter bank at every position would learn 128 × 128 × 16 × 2 × 3 × 3 weights. Our convolution shares 16 × 2 × 3 × 3 = 288 weights across all 16,384 positions. These are illustrative weight counts before batch normalization. We did not train the first two alternatives or measure relative speed.
+
+The feature maps come from the hybrid model. We used the expert outline to select illustrative channels and mark the reference boundary. Only FLAIR and T1gd went into the network. We held the compact U-Net architecture fixed across the input and loss comparisons.
+:::
+
+## Limitations and *next steps* {#takeaways data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="08 / Limitations and next steps"}
 
 With hybrid loss, adding T1gd to FLAIR raised mean Dice by *2.82 points*. With both inputs, Soft Dice scored *2.21 points* above BCE.
 
@@ -274,27 +311,29 @@ With hybrid loss, adding T1gd to FLAIR raised mean Dice by *2.82 points*. With b
 <p>Mean whole-tumor Dice<br>25 held-out patients</p>
 <div class="external-result">
 <div class="result-tag">External reference</div>
-<p>The <a href="https://www.med.upenn.edu/cbica/brats2020/rankings.html" target="_blank" rel="noopener">BraTS 2020 winner</a>, an nnU-Net ensemble, scored <a href="https://arxiv.org/abs/2011.00848" target="_blank" rel="noopener">0.8895</a> on whole-tumor Dice.</p>
-<p>Different patients and scoring grids rule out a direct comparison.</p>
+<p><a href="https://www.med.upenn.edu/cbica/brats2020/rankings.html" target="_blank" rel="noopener">BraTS 2020 winner</a><br>nnU-Net ensemble<br>Whole-tumor Dice &nbsp;<a href="https://arxiv.org/abs/2011.00848" target="_blank" rel="noopener">0.8895</a></p>
 </div>
 </div>
 <div class="next-studies">
-<div><span>01</span><h3>nnU-Net v2</h3><p>Repeat the three MRI input experiments on our split and scoring grid. We prepared the code but have not run this benchmark.</p></div>
-<div><span>02</span><h3>2.5D and 3D U-Net</h3><p>Use neighboring slices to predict the center slice (2.5D). Then train a 3D U-Net on patches that span several slices.</p></div>
-<div><span>03</span><h3>Fine-tuning</h3><p>Fine-tune a larger U-Net pretrained on MRI. Compare it with the same architecture trained from scratch on our 100 patients.</p></div>
-<div><span>04</span><h3>Multiclass masks</h3><p>Predict background, edema, non-enhancing tumor and enhancing tumor separately. Report Dice for each tumor class.</p></div>
-<div><span>05</span><h3>Vision transformers</h3><p>Compare <a href="https://arxiv.org/abs/2201.01266" target="_blank" rel="noopener">Swin UNETR</a> with a 3D U-Net. Match the MRI inputs, patient split, pretraining and training budget.</p></div>
+<div><span>01</span><h3>Limited statistical<br>power</h3><p>Soft Dice led hybrid by <em>0.62 points</em> in 25 test patients. The paired 95% confidence interval spans zero (−0.03 to +1.30 points).</p></div>
+<div><span>02</span><h3>nnU-Net v2</h3><p>Test the same three MRI inputs on our split and scoring grid. We prepared the code but have not run this benchmark.</p></div>
+<div><span>03</span><h3>2.5D and 3D U-Net</h3><p>Predict the center slice using adjacent slices (2.5D). Then train a 3D U-Net on patches that span several slices.</p></div>
+<div><span>04</span><h3>Fine-tuning</h3><p>Fine-tune a larger U-Net pretrained on MRI. Compare it with the same model trained from scratch on our 100 patients.</p></div>
+<div><span>05</span><h3>Multiclass masks</h3><p>Predict background, edema, non-enhancing tumor and enhancing tumor separately. Report Dice for each tumor class.</p></div>
+<div><span>06</span><h3>Vision transformers</h3><p>Compare <a href="https://arxiv.org/abs/2201.01266" target="_blank" rel="noopener">Swin UNETR</a> with a 3D U-Net. Match the MRI inputs, patient split, pretraining and training budget.</p></div>
 </div>
 </div>
 
 ::: {.choice}
-**First priority** With one split and one seed, the *0.62-point* lead of Soft Dice over the hybrid loss is uncertain. Repeat the comparison across patient splits and seeds.
+**First priority** We used one split and one seed. Does the small lead of Soft Dice over hybrid persist across patient splits and random seeds?
 :::
 
 ::: {.notes}
-For the input comparison we held the hybrid loss fixed. For the loss comparison we held both inputs fixed. Our best observed mean whole-tumor Dice was 0.8392 with Soft Dice. It beat the hybrid loss in 14 of 25 patients, while the hybrid loss led on validation. Repeat patient-level cross-validation with multiple seeds and report paired differences with confidence intervals.
+Soft Dice beat hybrid in 14 of 25 patients, while hybrid led on validation. We resampled the 25 paired patient differences 100,000 times with replacement. The middle 95% of the bootstrap means spans −0.03 to +1.30 Dice points. The sample gives limited power to detect a small difference. This interval captures patient sampling for two fixed models. It excludes variation from retraining. Repeat the comparison with patient-level cross-validation and multiple seeds.
 
-MIC_DKFZ won the BraTS 2020 segmentation task overall. The winning team reported 0.8895 for whole tumor. The ranking combined several regions and metrics. That external ensemble is distinct from the unrun nnU-Net v2 setup in this project. Use the same held-out patients and scoring grid for a local comparison.
+MIC_DKFZ won the BraTS 2020 segmentation task overall. Its nnU-Net ensemble scored 0.8895 for whole tumor on the challenge test set. Both studies measure whole-tumor overlap, but our 0.8392 comes from 25 held-out MSD cases on a cropped 128 × 128 × 95 grid. The gap mixes differences in patients, evaluation protocol and models. Our own nnU-Net v2 experiment remains unrun.
 
-For transfer learning, exclude any overlap between pretraining and held-out patients. Swin UNETR uses a 3D vision transformer encoder and a convolutional decoder. Hatamizadeh et al. applied it to BraTS 2021. Compare it with a 3D U-Net under matched conditions, including pretraining, so both models have access to the same spatial context.
+As a separate sensitivity check, the same saved model scored 0.8248 over all 155 slices on the 128 × 128 grid. Resizing the probabilities to 240 × 240 before thresholding gave 0.8341 against the original full masks. These checks use the same patients and do not change the five recorded experiments.
+
+For transfer learning, keep all held-out patients out of pretraining. Swin UNETR uses a 3D transformer encoder and a convolutional decoder. Hatamizadeh et al. applied it to BraTS 2021. A 3D U-Net gives the comparison model access to the same spatial context.
 :::

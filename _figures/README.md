@@ -44,6 +44,32 @@ The deck reads these PNGs directly. [generate_assets.py](../_XPRÄSENTATION/unet
 - `build_interactive_lab_data()` writes the 9×9 FLAIR patch, inspector metadata and precomputed threshold examples to [lab_data.js](../_XPRÄSENTATION/unet-playground/labs/lab_data.js). The stage descriptions are authored teaching notes.
 - [generate_viewer.py](../_XPRÄSENTATION/unet-playground/scripts/generate_viewer.py) reconstructs the native FLAIR, expert labels and hybrid prediction for both 3D views. It verifies the cache against the original scan, scores the prediction and builds five meshes with VTK Surface Nets. The payload lives inside [viewer3d.html](../_XPRÄSENTATION/unet-playground/labs/viewer3d.html).
 
+## The two closing slides
+
+[Why a 2D U-Net?](https://simonhajnylavalle.github.io/brain-tumor-segmentation/#/why-unet) holds the first layer's input and output dimensions fixed. The [first convolution](../unet.py#L23) learns `16 × 2 × 3 × 3 = 288` weights. Giving every position its own filters would require `128² × 288 = 4,718,592` weights. A fully connected layer would need `(2 × 128²) × (16 × 128²) = 8,589,934,592`. Only the shared convolution was trained. The small grids illustrate which positions use the same weights.
+
+[Limitations and next steps](https://simonhajnylavalle.github.io/brain-tumor-segmentation/#/takeaways) uses the paired difference between Soft Dice and hybrid. [`paired_interval()`](../_XPRÄSENTATION/unet-playground/scripts/verify_assets.py) matches the saved test scores by patient and takes 100,000 bootstrap samples of 25 patients with replacement (seed 42). The mean difference is +0.62 Dice percentage points. The 2.5th and 97.5th percentiles are −0.03 and +1.30 points. This measures patient sampling uncertainty for the two fitted models. It excludes variability across training seeds and splits.
+
+Run this from the project root with NumPy and the published records.
+
+```sh
+python3 _XPRÄSENTATION/unet-playground/scripts/verify_assets.py --interval
+```
+
+The speaker notes also describe a **post hoc sensitivity check** on the same 25 patients with the same Soft Dice checkpoint. With the original scans, cache and weights available, run the command below. It verifies each published score before extending inference to all 155 slices. The model always takes 128 × 128 inputs. The last row uses bilinear interpolation of the output probabilities before thresholding at 0.5 against the original masks.
+
+```sh
+python3 _XPRÄSENTATION/unet-playground/scripts/verify_assets.py --full-volume
+```
+
+| Scoring grid | Mean whole-tumor Dice |
+| --- | ---: |
+| 128 × 128 × 95, original protocol | 0.8392 |
+| 128 × 128 × 155, all slices | 0.8248 |
+| 240 × 240 × 155, original masks | 0.8341 |
+
+The [BraTS 2020 ranking](https://www.med.upenn.edu/cbica/brats2020/rankings.html) and [winning team's report](https://arxiv.org/abs/2011.00848) supply the external reference. The challenge used its own test cohort. The local nnU-Net v2 benchmark remains unrun.
+
 ## Verify without changing the presentation
 
 Run from the project root. The first command uses only the Python standard library. It checks for missing or unused files and compares the PNGs and both interactive data sets with the offline HTML.

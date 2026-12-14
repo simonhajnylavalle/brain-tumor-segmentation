@@ -1,34 +1,4 @@
-## Why a *2D U-Net* for this task? {#why-unet data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="01 / Why a 2D U-Net?"}
-
-A tumor outline needs both anatomical context and a precise decision at each pixel.
-
-<div class="unet-trace">
-<div class="trace-skip"><span>Skip connection · 128 × 128</span></div>
-<figure><img src="../../_figures/unet_stages/input_flair.png" alt="FLAIR slice of BRATS_263 with the expert outline added for display"><figcaption>FLAIR + T1gd<small>FLAIR shown</small></figcaption></figure>
-<figure><img src="../../_figures/unet_stages/enc1.png" alt="One full-resolution feature map from the first encoder block"><figcaption>First encoder block<small>128 × 128</small></figcaption></figure>
-<figure><img src="../../_figures/unet_stages/bottleneck.png" alt="One feature map at the coarsest scale"><figcaption>Bottleneck<small>8 × 8</small></figcaption></figure>
-<figure><img src="../../_figures/unet_stages/dec1.png" alt="One feature map after combining the last upsampled and skip features"><figcaption>Last decoder block<small>128 × 128</small></figcaption></figure>
-<figure><img src="../../_figures/unet_stages/probs.png" alt="Predicted tumor probability with the expert outline for comparison"><figcaption>Tumor probability<small>128 × 128</small></figcaption></figure>
-</div>
-<div class="trace-caption">BRATS_263 · z = 54 · Hybrid loss · Selected feature maps · Expert contours added for display</div>
-
-<div class="unet-reasons">
-<div><h3>Where is the tumor?</h3><p>Pooling lets deeper layers see a wider area. The model can use the surrounding anatomy to interpret a bright patch on FLAIR.</p></div>
-<div><h3>Where does it end?</h3><p>Skip connections carry fine detail to the decoder. It combines that detail with the wider context to classify each pixel.</p></div>
-<div><h3>Why one slice at a time?</h3><p>Processing one slice at a time reduces memory use. The trade-off is that the model cannot see how the tumor continues into neighboring slices.</p></div>
-</div>
-
-::: {.choice}
-**Study design** We used the same compact 1.94M-parameter U-Net for all five runs to isolate the effects of MRI inputs and loss. &nbsp; [Original U-Net design, 2015](https://arxiv.org/abs/1505.04597){target="_blank" rel="noopener"}
-:::
-
-::: {.notes}
-A bright region alone does not define the whole tumor. The encoder gathers context at successively coarser scales. The decoder upsamples and combines that context with features from the matching encoder level. The diagram shows one of four skip connections.
-
-These are real activations from our FLAIR + T1gd model trained with BCE and Soft Dice. We used the expert mask only to select illustrative feature channels and draw the contours for this display. The network receives only the two MRI channels. The 2D design keeps the comparison manageable with 100 training patients. We did not test whether it beats a 3D model.
-:::
-
-## DoubleConv: *central unit of the U-Net* {#doubleconv data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="02 / DoubleConv block"}
+## DoubleConv: *central unit of the U-Net* {#doubleconv data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="01 / DoubleConv block"}
 
 Every stage runs the same two-step feature transformation at fixed $(H, W)$ — only pooling or upsampling changes resolution.
 
@@ -121,7 +91,7 @@ self.final_conv = nn.Conv2d(16, out_channels, kernel_size=1)
 **Mental model (`unet.py`)** Understand one `DoubleConv` block plus two scale bridges (`MaxPool2d` down, `ConvTranspose2d` + skip up) — and the whole 1.94M U-Net is clear.
 :::
 
-## Interactive U-Net: *trace real activations* {#unet-shape data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="03 / U-Net architecture"}
+## Interactive U-Net: *trace real activations* {#unet-shape data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="02 / U-Net architecture"}
 
 Click any stage to trace our trained U-Net on *BRATS_263* (`z = 54`): each hidden stage displays *1 of $C$ feature maps* — the single channel with highest tumor contrast.
 
@@ -212,7 +182,7 @@ Click any stage to trace our trained U-Net on *BRATS_263* (`z = 54`): each hidde
 **Symmetric geometry (`unet.py`)** The encoder trades spatial detail (`128² → 8²`) for semantic depth (`2 → 256` ch); the decoder reverses every step while borrowing crisp borders across four *skip bridges*.
 :::
 
-## Bottleneck layer: *spatial Dropout2d* {#bottleneck data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="04 / Bottleneck & Dropout2d"}
+## Bottleneck layer: *spatial Dropout2d* {#bottleneck data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="03 / Bottleneck & Dropout2d"}
 
 At the `8 × 8` bottleneck, 256 channels hold 45.6% of all weights — `Dropout2d(0.1)` drops whole maps to prevent co-adaptation.
 
@@ -335,7 +305,7 @@ model = UNet(
 **Compact capacity (`unet.py`)** Widths `(16, 32, 64, 128)` keep all five runs fast on Apple Silicon MPS (`1.94M` params vs. `7.76M` at double width), each initialized fresh from `SEED = 42`.
 :::
 
-## The 1 × 1 output head: from *16 features* to *pixel logits* {#head-params data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="05 / 1×1 output head"}
+## The 1 × 1 output head: from *16 features* to *pixel logits* {#head-params data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="04 / 1×1 output head"}
 
 At Decoder 1 (`128 × 128`), every pixel holds a 16-D learned feature vector — `self.final_conv` collapses it linearly into one raw tumor *logit*.
 
@@ -419,7 +389,7 @@ At Decoder 1 (`128 × 128`), every pixel holds a 16-D learned feature vector —
 **One layer left to verify (`unet.py`)** The forward pass ends at `final_conv` (17 params) — next, inspect the complete 32-operation tensor and parameter ledger across the entire U-Net.
 :::
 
-## Complete U-Net ledger: *all 32 operations and 1.94M parameters* {#unet-ledger data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="06 / Complete 32-op ledger"}
+## Complete U-Net ledger: *all 32 operations and 1.94M parameters* {#unet-ledger data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="05 / Complete 32-op ledger"}
 
 Filter by stage (`0`–`4`), hover any *Skip* bridge to link encoder and decoder rows, or toggle bimodal vs. unimodal input channels.
 
