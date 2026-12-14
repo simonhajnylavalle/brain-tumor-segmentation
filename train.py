@@ -27,7 +27,7 @@ LEARNING_RATE = 0.001
 WEIGHT_DECAY = 1e-4
 
 # Patients and preprocessing
-DATA_ROOT = "Task01_BrainTumour"
+DATA_ROOT = "_datasets"
 TRAIN_COUNT = 100
 VAL_COUNT = 25
 TEST_COUNT = 25
@@ -94,7 +94,7 @@ def main() -> None:
     mod_indices, mod_names = parse_modalities(MODALITIES)
     mod_slug = "_".join(m.lower() for m in mod_names)
     run_name = RUN_NAME or f"{mod_slug}__{LOSS}"
-    run_dir = PROJECT_DIR / "runs" / run_name
+    run_dir = PROJECT_DIR / "_runs" / run_name
     run_dir.mkdir(parents=True, exist_ok=True)
 
     cache_dir = None

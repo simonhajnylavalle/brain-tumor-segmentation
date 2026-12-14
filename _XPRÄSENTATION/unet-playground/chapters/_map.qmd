@@ -1,0 +1,74 @@
+## U-Net *Pipeline* {#map data-chapter="Overview — Pipeline index" data-topic="31 topics"}
+
+```{=html}
+<div class="map-rail" role="region" aria-label="Five-stage tensor transformation rail">
+  <div class="map-rail-step"><span class="rail-k">Stage I · Preprocessing</span><span class="rail-v">(240²,155,4) → (32,2,128²)</span></div>
+  <div class="map-rail-step"><span class="rail-k">Stage II · Operators</span><span class="rail-v">3×3 · BN · ReLU · Pool · Up</span></div>
+  <div class="map-rail-step"><span class="rail-k">Stage III · U-Net</span><span class="rail-v">128² ↔ 8² · 1.94M params</span></div>
+  <div class="map-rail-step"><span class="rail-k">Stage IV · Learning</span><span class="rail-v">1.76% tumor · AdamW</span></div>
+  <div class="map-rail-step"><span class="rail-k">Stage V · Verdict</span><span class="rail-v">25 test cases · 0.839 Dice</span></div>
+</div>
+
+<div class="arch-index">
+  <div class="arch-col">
+    <a class="arch-col-head" href="#/target"><span class="arch-num">I</span><span class="arch-title">Preprocessing</span></a>
+    <ol class="arch-list">
+      <li><span class="idx">01</span><a href="#/target">BraTS dataset &amp; MRI</a></li>
+      <li><span class="idx">02</span><a href="#/sampling">3D scans to 2D slices</a></li>
+      <li><span class="idx">03</span><a href="#/split">Patient-level splitting</a></li>
+      <li><span class="idx">04</span><a href="#/normalize">Brain-only Z-score</a></li>
+      <li><span class="idx">05</span><a href="#/augment">Paired augmentation</a></li>
+      <li><span class="idx">06</span><a href="#/cache">Batches &amp; cache layout</a></li>
+    </ol>
+  </div>
+
+  <div class="arch-col">
+    <a class="arch-col-head" href="#/cnn-filter"><span class="arch-num">II</span><span class="arch-title">Operators</span></a>
+    <ol class="arch-list">
+      <li><span class="idx">01</span><a href="#/cnn-filter">2D convolution &amp; size</a></li>
+      <li><span class="idx">02</span><a href="#/multichannel-conv">Multi-channel conv</a></li>
+      <li><span class="idx">03</span><a href="#/batchnorm">Batch normalization</a></li>
+      <li><span class="idx">04</span><a href="#/relu">Activation &amp; ReLU</a></li>
+      <li><span class="idx">05</span><a href="#/cnn-pool">Pooling &amp; receptive field</a></li>
+      <li><span class="idx">06</span><a href="#/upconv">UpConv &amp; concatenation</a></li>
+    </ol>
+  </div>
+
+  <div class="arch-col">
+    <a class="arch-col-head" href="#/doubleconv"><span class="arch-num">III</span><span class="arch-title">Architecture</span></a>
+    <ol class="arch-list">
+      <li><span class="idx">01</span><a href="#/doubleconv">DoubleConv block</a></li>
+      <li><span class="idx">02</span><a href="#/unet-shape">U-Net tensor inspector</a></li>
+      <li><span class="idx">03</span><a href="#/bottleneck">Bottleneck &amp; Dropout2d</a></li>
+      <li><span class="idx">04</span><a href="#/head-params">1×1 output head &amp; logits</a></li>
+      <li><span class="idx">05</span><a href="#/unet-ledger">Complete 32-op ledger</a></li>
+    </ol>
+  </div>
+
+  <div class="arch-col">
+    <a class="arch-col-head" href="#/logits-sigmoid"><span class="arch-num">IV</span><span class="arch-title">Learning</span></a>
+    <ol class="arch-list">
+      <li><span class="idx">01</span><a href="#/logits-sigmoid">Logits, sigmoid &amp; masks</a></li>
+      <li><span class="idx">02</span><a href="#/bce-loss">Binary cross-entropy</a></li>
+      <li><span class="idx">03</span><a href="#/objective">Soft Dice &amp; Hybrid</a></li>
+      <li><span class="idx">04</span><a href="#/chain-rule">Backpropagation</a></li>
+      <li><span class="idx">05</span><a href="#/backprop-conv">Backprop in conv</a></li>
+      <li><span class="idx">06</span><a href="#/training">AdamW optimization</a></li>
+      <li><span class="idx">07</span><a href="#/cosine-lr">Cosine LR &amp; gap</a></li>
+    </ol>
+  </div>
+
+  <div class="arch-col">
+    <a class="arch-col-head" href="#/checkpoint"><span class="arch-num">V</span><span class="arch-title">Evaluation</span></a>
+    <ol class="arch-list">
+      <li><span class="idx">01</span><a href="#/checkpoint">Validation &amp; checkpoints</a></li>
+      <li><span class="idx">02</span><a href="#/inference">Patient 3D evaluation</a></li>
+      <li><span class="idx">03</span><a href="#/modalities">RQ1 · Bimodal vs. unimodal</a></li>
+      <li><span class="idx">04</span><a href="#/loss-results">RQ2 · Loss ablation</a></li>
+      <li><span class="idx">05</span><a href="#/mri-3d">Interactive 3D tumor</a></li>
+      <li><span class="idx">06</span><a href="#/errors">Failure mode diagnosis</a></li>
+      <li><span class="idx">07</span><a href="#/takeaways">Further experiments</a></li>
+    </ol>
+  </div>
+</div>
+```

@@ -81,7 +81,7 @@ def load_patient_nifti(
     )
 
 
-# Position in this tuple is the MRI channel index in Task01_BrainTumour.
+# Position in this tuple is the MRI channel index in datasets.
 MODALITY_NAMES = ("FLAIR", "T1w", "T1gd", "T2w")
 MODALITY_MAP = {name.lower(): index for index, name in enumerate(MODALITY_NAMES)}
 

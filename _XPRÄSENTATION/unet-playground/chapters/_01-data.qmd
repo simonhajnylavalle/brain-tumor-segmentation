@@ -1,0 +1,232 @@
+## *BraTS* dataset {#target data-chapter="I — Preprocessing & tensor organization" data-part="I" data-topic="01 / BraTS dataset"}
+
+**Training:** $\mathcal{D}_{\text{tr}} = \{(X_i, Y_i)\}_{i=1}^{484}$ &nbsp;·&nbsp; **Test:** $\mathcal{D}_{\text{ts}} = \{X_j\}_{j=1}^{266}$, &nbsp;where $X \in \mathbb{R}^{240 \times 240 \times 155 \times 4}$ and $Y \in \{0,1,2,3\}^{240 \times 240 \times 155}$.
+
+<div class="specimen-line"><b>Patient: BRATS_263</b><span>Axial slice z = 54</span><span>Native 240 × 240 px</span><span>Held-out test split</span></div>
+
+<div class="native-atlas">
+<figure><img src="../../_figures/BRATS_263/flair.png" alt="FLAIR at z=54 showing bright peritumoral edema"><figcaption><b>FLAIR</b><span>Suppresses free CSF so water-rich <em>edema</em> stands out clearly.</span></figcaption></figure>
+<figure><img src="../../_figures/BRATS_263/t1w.png" alt="Pre-contrast T1w on the same plane"><figcaption><b>T1w</b><span>Native baseline anatomy before contrast injection; core appears dark.</span></figcaption></figure>
+<figure><img src="../../_figures/BRATS_263/t1gd.png" alt="Post-contrast T1gd showing bright enhancing rim"><figcaption><b>T1gd</b><span>Gadolinium leaks across disrupted barrier, lighting the <em>active rim</em>.</span></figcaption></figure>
+<figure><img src="../../_figures/BRATS_263/t2w.png" alt="T2-weighted slice with bright fluid and edema"><figcaption><b>T2w</b><span>Bright fluid and edema, though bright ventricles compete with borders.</span></figcaption></figure>
+<figure><img src="../../_figures/BRATS_263/expert.png" alt="Expert 3-class segmentation overlaid on FLAIR"><figcaption><b>Expert labels</b><span class="tissue"><i class="ed"></i>1 · Edema (1,999 px)</span><span class="tissue"><i class="ne"></i>2 · Non-enh (505 px)</span><span class="tissue"><i class="en"></i>3 · Enh. (1,135 px)</span></figcaption></figure>
+<figure class="truth"><img src="../../_figures/BRATS_263/whole-tumor.png" alt="Binary whole-tumor target mask merging all three expert classes"><figcaption><b>Whole-tumor mask</b><span>Merges <code>{1, 2, 3}</code> via <code>labels &gt; 0</code> into one binary target (<em>3,639 px</em>).</span></figcaption></figure>
+</div>
+
+::: {.choice}
+**Target (`dataset.py`)** The network takes *FLAIR + T1gd* (complementary edema and barrier-leakage physics) and learns one *whole-tumor* binary target via `whole_tumor_mask`: `labels > 0`.
+:::
+
+## Slicing: *3D volume to 2D slices* {#sampling data-chapter="I — Preprocessing & tensor organization" data-part="I" data-topic="02 / Axial slices"}
+
+Each raw `.nii.gz` scan (gzip-compressed NIfTI) stores a 4D array `(240, 240, 155, 4)`. Retaining `z = 30:125` drops empty neck and vertex planes while keeping *98.7% of all tumor voxels* across the 150-patient cohort.
+
+<div class="depth-grid">
+<div class="card specimen" style="display:flex;flex-direction:column;justify-content:space-between;">
+<img src="../../_figures/BRATS_263/sagittal-range.png" alt="Sagittal cross-section of BRATS_263 showing z=30 to 124 crop window" style="width:100%;height:262px;object-fit:contain;">
+<div class="caption" style="padding:0 4px;">Sagittal plane of <em>BRATS_263</em>. Dimmed exterior bands hold mostly empty air or skull.</div>
+</div>
+
+<div class="slice-strip-4">
+<div class="slice-tile"><img src="../../_figures/BRATS_263/flair-z30.png" alt="FLAIR z=30"><div><b>z = 30</b><span>First retained slice (stack index 0); inferior temporal base.</span></div></div>
+<div class="slice-tile"><img src="../../_figures/BRATS_263/flair-z54.png" alt="FLAIR z=54"><div><b>z = 54</b><span>Stack index 24; all three tumor tissue classes visible.</span></div></div>
+<div class="slice-tile"><img src="../../_figures/BRATS_263/flair-z70.png" alt="FLAIR z=70"><div><b>z = 70</b><span>Stack index 40; peak tumor extent (3D reference plane).</span></div></div>
+<div class="slice-tile"><img src="../../_figures/BRATS_263/flair-z124.png" alt="FLAIR z=124"><div><b>z = 124</b><span>Last retained slice (index 94); superior vertex.</span></div></div>
+</div>
+
+<div class="detail shape-pipe" style="display:flex;flex-direction:column;justify-content:space-between;padding-left:6px;">
+<div>
+<h3>Shape pipeline (<code>dataset.py</code>)</h3>
+<p><b>1 · Read .nii.gz</b> · <code>nib.load(...).dataobj</code><br>
+<span>(240, 240, 155, 4) — (X, Y, Z, C)</span></p>
+<p><b>2 · Crop &amp; transpose</b> · <code>[:, :, 30:125, :].transpose(2, 3, 0, 1)</code><br>
+<span>(95, 4, 240, 240) — (Z, C, H, W) for PyTorch</span></p>
+<p><b>3 · Resize</b> · <code>F.interpolate(..., size=128)</code><br>
+<span>(95, 4, 128, 128) — bilinear MRI, nearest labels</span></p>
+<p><b>4 · Cache</b> · <code>prepare_cache()</code> → <code>.npy</code><br>
+<span>Saved once as float32 MRI + uint8 labels</span></p>
+</div>
+</div>
+</div>
+
+::: {.choice}
+**2D vs. 3D trade-off (`dataset.py`)** Slicing into 95 planes multiplies training examples and keeps GPU memory lean, at the cost of omitting direct *inter-slice* (`z−1`, `z+1`) context.
+:::
+
+## Patient-level splitting prevents *silent data leakage* {#split data-chapter="I — Preprocessing & tensor organization" data-part="I" data-topic="03 / Patient split"}
+
+Every retained slice from one brain moves together into exactly one split — keeping adjacent 1 mm planes out of separate train and test sets.
+
+<div class="specimen-line"><b>Raw MSD BraTS: 7.2 GB</b><span>750 patients total (484 labeled + 266 unlabeled)</span><span>Study subset: 150 / 484 labeled</span><span>14,250 slices (95 / patient)</span></div>
+
+<div class="cohort-roles">
+<div class="card plain accent-black">
+<div class="role-head"><h3>Training</h3><strong>100</strong><span>patients · 9,500 slices</span></div>
+<p class="caption">Shuffled by slice each epoch to fit weights.</p>
+</div>
+<div class="card plain accent-black">
+<div class="role-head"><h3>Validation</h3><strong style="color:var(--muted);">25</strong><span>patients · 2,375 slices</span></div>
+<p class="caption">Selects <code>best_model.pt</code> by mean 3D Dice.</p>
+</div>
+<div class="card plain accent-ikb">
+<div class="role-head"><h3>Held-out Test</h3><strong style="color:var(--ikb);">25</strong><span>patients · 2,375 slices</span></div>
+<p class="caption">Unseen during training; scored once per run.</p>
+</div>
+</div>
+
+:::: {.split-pair}
+<div>
+<span class="file">BRATS_263 · adjacent 1 mm axial planes</span>
+<div class="card specimen">
+<img src="../../_figures/BRATS_263/adjacent-slices.png" alt="Adjacent axial slices z=53, 54, 55 of BRATS_263 showing near-identical anatomy">
+</div>
+<p class="caption" style="margin-top:0;"><b>Why slice-level splitting cheats:</b> <code>z = 53, 54, 55</code> sit just <em>1 mm apart</em> — splitting by slice lets the U-Net memorize one patient’s anatomy.</p>
+</div>
+
+<div class="listing">
+<span class="file">dataset.py · patient split &amp; slice tracking</span>
+
+```{.python code-line-numbers="true"}
+# 1. Split disjoint patient IDs (get_patient_splits)
+train, val, test = ids[:100], ids[100:125], ids[125:]
+
+# 2. Map flat slice idx -> (patient, z) in __getitem__
+patient_index = idx // self.slices_per_volume  # // 95
+slice_index   = idx % self.slices_per_volume   # % 95
+case_id       = self.case_ids[patient_index]
+```
+<p class="caption" style="margin-top:0;">Each split's <code>BraTSBinaryDataset</code> holds disjoint <code>case_ids</code>; integer division and modulo map flat <code>idx</code> back to <code>(patient, z)</code>.</p>
+</div>
+::::
+
+::: {.choice}
+**Reproducibility (`splits_150_seed42.json`)** `get_patient_splits()` sorts all 484 valid IDs, shuffles once with `SEED = 42`, and reuses the saved manifest so all five runs score the *exact same 25 test patients*.
+:::
+
+## Normalization: *Z-score* {#normalize data-chapter="I — Preprocessing & tensor organization" data-part="I" data-topic="04 / Normalization"}
+
+Raw MRI intensities have arbitrary scanner units. Each patient and modality is standardized independently across positive 3D in-brain voxels, keeping inter-modality contrast intact.
+
+:::: {.norm-pair}
+<div class="card specimen">
+<img src="../../_figures/BRATS_263/norm-histogram.png" alt="BRATS_263 raw FLAIR histogram vs brain-only Z-scored histogram">
+</div>
+
+<div class="eq-box">
+<span class="eq-label">Per patient, per modality (3D brain, x &gt; 0)</span>
+$$\tilde{x} = \begin{cases} \dfrac{x - \mu_{\text{brain}}}{\sigma_{\text{brain}} + 10^{-8}} & x > 0 \\[4pt] 0 & x = 0 \end{cases}$$
+<p class="eq-foot"><code>vol_4d[69,71,54,0]</code> = <b>755</b> &rarr; <code>(755&minus;426.2)/205.4</code> = <b>+1.60 SD</b></p>
+</div>
+::::
+
+<div class="listing norm-code">
+<span class="file">dataset.py · normalize_volume_brain_only (runs per modality before slicing)</span>
+
+```{.python code-line-numbers="true"}
+for channel in range(vol_4d.shape[-1]):   # independent per modality & patient
+    intensities = vol_4d[..., channel]    # full 3D scan (240x240x155)
+    brain = intensities > 0               # keep skull-stripped air at 0
+    if brain.any():
+        values = intensities[brain]
+        normalized[brain, channel] = (values - values.mean()) / (values.std() + 1e-8)
+```
+</div>
+
+<div class="norm-alts">
+<span class="alts-label">Major competing MRI normalization methods</span>
+<div class="norm-alts-grid">
+<div><h3>Min–Max / Percentile</h3><p>Clips tails (<code>0.5–99.5%</code>), scales to <code>[0, 1]</code>; caps spikes, sensitive to cutoffs.</p></div>
+<div><h3>Robust Z-score (IQR)</h3><p>Uses median &amp; IQR instead of mean &amp; SD; resists large tumors skewing scale.</p></div>
+<div><h3>WhiteStripe</h3><p>Normalizes to normal-appearing white matter peak; biologically anchored across scanners.</p></div>
+<div><h3>Nyul histogram match</h3><p>Piecewise-linear warp of intensity landmarks onto one shared reference histogram.</p></div>
+</div>
+</div>
+
+::: {.choice}
+**Why Z-score works without normality** Linear rescaling does not assume a Gaussian histogram — it preserves the skewed multimodal tissue shape and bright tumor tail while removing scanner gain/offset drift to stabilize gradients.
+:::
+
+## Paired augmentation: *reducing overfitting* {#augment data-chapter="I — Preprocessing & tensor organization" data-part="I" data-topic="05 / Augmentation"}
+
+**Spatial equivariance:** if the anatomy moves, the predicted segmentation moves accordingly. **Intensity invariance:** if image intensities change, the predicted segmentation remains unchanged.
+
+<div class="card specimen" style="width:fit-content;max-width:100%;margin:0 auto 10px;padding:8px 14px;display:flex;justify-content:center;">
+<img src="../../_figures/BRATS_263/augment-grid.png" alt="Original, horizontal flip, vertical flip, and intensity-jittered BRATS_263 FLAIR slices with matching contours" style="height:164px;width:auto;max-width:100%;object-fit:contain;">
+</div>
+
+<div class="listing norm-code" style="margin:0 auto;">
+<span class="file">dataset.py · BraTSBinaryDataset._augment_pair</span>
+
+```{.python code-line-numbers="true"}
+if torch.rand(1).item() < 0.5:                                    # spatial equivariance (H-flip)
+    img, mask = torch.flip(img, dims=[2]), torch.flip(mask, dims=[2])
+if torch.rand(1).item() < 0.5:                                    # spatial equivariance (V-flip)
+    img, mask = torch.flip(img, dims=[1]), torch.flip(mask, dims=[1])
+if torch.rand(1).item() < 0.5:                                    # intensity invariance (img only)
+    scale = 1.0 + (torch.rand(img.shape[0], 1, 1) * 0.2 - 0.1)    # +/-10% per-channel gain
+    shift = torch.rand(img.shape[0], 1, 1) * 0.2 - 0.1            # +/-0.10 SD per-channel shift
+    brain = img != 0                                              # Z-scored brain spans <0 & >0
+    img = torch.where(brain, img * scale + shift, img)
+```
+</div>
+
+<div class="aug-notes">
+<div>
+<h3>Paired flips (<code>p = 0.5</code> each)</h3>
+<p>Horizontal (<code>dims=[2]</code>) and vertical (<code>dims=[1]</code>) flips move <code>img</code> and <code>mask</code> in lockstep so contours stay tied to anatomy.</p>
+</div>
+<div>
+<h3>Why <code>img != 0</code> (not <code>&gt; 0</code>)?</h3>
+<p>After Z-scoring, half of brain pixels are <em>negative</em>; <code>img != 0</code> jitters all tissue per channel while holding air at <code>0</code>.</p>
+</div>
+</div>
+
+::: {.choice}
+**Train-only discipline (`train.py`)** `augment=AUGMENT` runs exclusively on `train_ds`; `val_ds` and `test_ds` explicitly pass `augment=False` for strictly deterministic evaluation.
+:::
+
+## Batching & tensors: *from slices to 4D batches* {#cache data-chapter="I — Preprocessing & tensor organization" data-part="I" data-topic="06 / Batches & tensors"}
+
+Why batching? Stacking 32 slices saturates GPU parallelism and averages out noisy single-slice gradients — without fitting all 9,500 slices into memory at once.
+
+<div class="flow-strip">
+<div class="flow-node"><b>idx ∈ [0, 9499]</b><span>Shuffled across 100 train patients</span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node"><b>// 95 &amp; % 95</b><span>Maps to patient ID &amp; slice offset</span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node"><b>PatientSliceReader</b><span>mmap <code>(95, 4, 128, 128)</code></span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node highlight-ikb" style="flex:1.3;"><b>4D Batch (B = 32)</b><span><code>(32, 2, 128, 128)</code> &amp; <code>(32, 1, 128, 128)</code></span></div>
+</div>
+
+<div class="listing norm-code" style="margin:15px auto 0;">
+<span class="file">dataset.py · BraTSBinaryDataset.__getitem__</span>
+
+```{.python code-line-numbers="true"}
+patient_index = idx // self.slices_per_volume
+slice_index = idx % self.slices_per_volume
+images, labels = self._slice_reader.read(self.case_ids[patient_index])
+selected = np.array(images[slice_index, self.modality_indices], dtype=np.float32)
+image = torch.from_numpy(selected)                                  # (C, 128, 128)
+mask = torch.from_numpy(whole_tumor_mask(labels[slice_index])).unsqueeze(0).float()
+```
+</div>
+
+<div class="batch-terms">
+<div>
+<h3>Batch (<code>B = 32</code>)</h3>
+<p>32 shuffled slices <em>mixed across the 100 train patients</em> (never across val/test), stacked as <code>(B, C, H, W) = (32, 2, 128, 128)</code>.</p>
+</div>
+<div>
+<h3>Iteration (1 step)</h3>
+<p>One forward pass, loss, and Adam weight update on one batch — <em>297 iterations per epoch</em> (296 × 32 + final 28).</p>
+</div>
+<div>
+<h3>Epoch (<code>15</code> total)</h3>
+<p>One full pass over all <em>9,500 training slices</em> (4,455 updates total), followed by one deterministic validation pass.</p>
+</div>
+</div>
+
+::: {.choice}
+**Zero-recomputation cache (`cache.py`)** `prepare_cache()` preprocesses all four channels once via `load_patient_nifti()`, and `PatientSliceReader` reads slices with `mmap_mode="r"` without loading full scans into RAM.
+:::

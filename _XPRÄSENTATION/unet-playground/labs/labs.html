@@ -1,0 +1,632 @@
+<script src="labs/lab_data.js"></script>
+<script>
+(() => {
+  /* =========================================================================
+     Interactive Micro-Labs Engine (100% Offline, Powered by Real BraTS Data)
+     ========================================================================= */
+
+  // ---------- LAB 1: 3x3 Convolution Kernel Explorer (Ch II.01) ----------
+  function initConvLab() {
+    const root = document.getElementById("lab-conv");
+    if (!root || !window.UNET_LAB_DATA) return;
+    const patch = window.UNET_LAB_DATA.convPatch; // 9x9 real BRATS_263 FLAIR patch (0..9)
+
+    const PRESETS = {
+      vedge: { name: "Vertical Edge", k: [-1, 0, 1, -1, 0, 1, -1, 0, 1] },
+      hedge: { name: "Horizontal Edge", k: [-1, -1, -1, 0, 0, 0, 1, 1, 1] },
+      blob:  { name: "Tumor Spot", k: [0, -1, 0, -1, 4, -1, 0, -1, 0] },
+      blur:  { name: "Smooth", k: [1, 1, 1, 1, 2, 1, 1, 1, 1] },
+      id:    { name: "Identity", k: [0, 0, 0, 0, 1, 0, 0, 0, 0] },
+    };
+
+    let kernel = PRESETS.vedge.k.slice();
+    let cx = 4, cy = 4; // center in 1..7
+
+    const inGrid = root.querySelector("[data-role='in-grid']");
+    const kGrid = root.querySelector("[data-role='k-grid']");
+    const outGrid = root.querySelector("[data-role='out-grid']");
+    const sumEl = root.querySelector("[data-role='sum-val']");
+    const eqEl = root.querySelector("[data-role='sum-eq']");
+    const posEl = root.querySelector("[data-role='pos-label']");
+    const presetBtns = root.querySelectorAll("[data-preset]");
+    const stepBtn = root.querySelector("[data-action='step']");
+
+    function convAt(r, c) {
+      let s = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          s += patch[r + dr][c + dc] * kernel[(dr + 1) * 3 + (dc + 1)];
+        }
+      }
+      return s;
+    }
+
+    function render() {
+      // 1. Input 9x9 grid
+      inGrid.innerHTML = "";
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const v = patch[r][c];
+          const div = document.createElement("div");
+          div.className = "pixel-cell";
+          const inWin = Math.abs(r - cy) <= 1 && Math.abs(c - cx) <= 1;
+          if (inWin) div.classList.add("in-win");
+          if (r === cy && c === cx) div.classList.add("is-center");
+          const lum = Math.round(14 + (v / 9) * 186);
+          div.style.background = `rgb(${lum}, ${lum}, ${lum})`;
+          div.style.color = v >= 5 ? "#000000" : "#e5e5e5";
+          div.textContent = String(v);
+          if (r >= 1 && r <= 7 && c >= 1 && c <= 7) {
+            div.title = `Center kernel at (${r}, ${c})`;
+            div.addEventListener("click", () => { cy = r; cx = c; render(); });
+          } else {
+            div.style.opacity = "0.72";
+            div.style.cursor = "default";
+          }
+          inGrid.appendChild(div);
+        }
+      }
+
+      // 2. Kernel 3x3 editable grid (click cycles -2..+4 or type)
+      kGrid.innerHTML = "";
+      kernel.forEach((w, i) => {
+        const inp = document.createElement("input");
+        inp.type = "number";
+        inp.step = "1";
+        inp.min = "-5";
+        inp.max = "9";
+        inp.value = String(w);
+        inp.className = "kernel-input" + (w > 0 ? " pos" : w < 0 ? " neg" : "");
+        inp.addEventListener("change", () => {
+          const num = parseInt(inp.value, 10);
+          kernel[i] = Number.isFinite(num) ? Math.max(-9, Math.min(9, num)) : 0;
+          presetBtns.forEach(b => b.classList.remove("active"));
+          render();
+        });
+        inp.addEventListener("keydown", (e) => e.stopPropagation());
+        kGrid.appendChild(inp);
+      });
+
+      // 3. Dot product readout
+      let total = 0;
+      const terms = [];
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const x = patch[cy + dr][cx + dc];
+          const w = kernel[(dr + 1) * 3 + (dc + 1)];
+          total += x * w;
+          if (w !== 0) terms.push(`${w >= 0 && terms.length ? "+" : ""}${w}·${x}`);
+        }
+      }
+      sumEl.textContent = (total >= 0 ? "+" : "") + total;
+      sumEl.style.color = total > 0 ? "#4d7cff" : total < 0 ? "#e05247" : "#d4d4d4";
+      eqEl.textContent = terms.length ? terms.slice(0, 6).join(" ") + (terms.length > 6 ? " …" : "") : "all zero weights";
+      posEl.textContent = `Window center (${cy}, ${cx})`;
+
+      // 4. Output 7x7 feature map
+      const outs = [];
+      let maxAbs = 1;
+      for (let r = 1; r <= 7; r++) {
+        for (let c = 1; c <= 7; c++) {
+          const val = convAt(r, c);
+          outs.push({ r, c, val });
+          if (Math.abs(val) > maxAbs) maxAbs = Math.abs(val);
+        }
+      }
+      outGrid.innerHTML = "";
+      outs.forEach(({ r, c, val }) => {
+        const div = document.createElement("div");
+        div.className = "out-cell" + (r === cy && c === cx ? " is-active" : "");
+        const norm = val / maxAbs;
+        if (norm >= 0) {
+          const a = (0.18 + 0.80 * norm).toFixed(2);
+          div.style.background = `rgba(36, 94, 255, ${a})`;
+          div.style.color = "#ffffff";
+        } else {
+          const a = (0.16 + 0.78 * Math.abs(norm)).toFixed(2);
+          div.style.background = `rgba(224, 82, 71, ${a})`;
+          div.style.color = "#ffffff";
+        }
+        div.textContent = String(val);
+        div.addEventListener("click", () => { cy = r; cx = c; render(); });
+        outGrid.appendChild(div);
+      });
+    }
+
+    presetBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = PRESETS[btn.dataset.preset];
+        if (!p) return;
+        kernel = p.k.slice();
+        presetBtns.forEach(b => b.classList.toggle("active", b === btn));
+        render();
+      });
+    });
+
+    if (stepBtn) {
+      stepBtn.addEventListener("click", () => {
+        cx++;
+        if (cx > 7) { cx = 1; cy = cy >= 7 ? 1 : cy + 1; }
+        render();
+      });
+    }
+    render();
+  }
+
+  // ---------- LAB 2: Receptive Field & Pooling Explorer (Ch II.05) ----------
+  function initRFLab() {
+    const root = document.getElementById("lab-rf");
+    if (!root) return;
+    const scope = root.closest("section") || root;
+
+    const LEVELS = [
+      { key: "enc1", label: "Enc 1", grid: "128²", ch: 16, rf: 5, jump: 1, desc: "Two 3×3 convs at j = 1 (+4 px): 5×5 local edges, zero global anatomy." },
+      { key: "enc2", label: "Enc 2", grid: "64²", ch: 32, rf: 14, jump: 2, desc: "Pool 1 doubles j → 2; next DoubleConv adds +8 px → 14×14 rim texture." },
+      { key: "enc3", label: "Enc 3", grid: "32²", ch: 64, rf: 32, jump: 4, desc: "Pool 2 doubles j → 4; next DoubleConv adds +16 px → 32×32 lesion context." },
+      { key: "enc4", label: "Enc 4", grid: "16²", ch: 128, rf: 68, jump: 8, desc: "Pool 3 doubles j → 8; next DoubleConv adds +32 px → 68×68 hemisphere view." },
+      { key: "bottleneck", label: "Bottleneck", grid: "8²", ch: 256, rf: 140, jump: 16, desc: "Pool 4 doubles j → 16; next DoubleConv adds +64 px → 140×140 full slice." },
+    ];
+
+    let activeIdx = 0;
+    let cxFrac = 0.34, cyFrac = 0.56; // centered right inside BRATS_263's left-hemisphere tumor!
+
+    const boxWrap = root.querySelector("[data-role='rf-canvas']");
+    const rfOverlay = root.querySelector("[data-role='rf-box']");
+    const rfDot = root.querySelector("[data-role='rf-dot']");
+    const fmapImg = root.querySelector("[data-role='rf-fmap']");
+    const fmapCap = root.querySelector("[data-role='rf-fmap-cap']");
+    const rfStat = root.querySelector("[data-role='rf-stat']");
+    const gridStat = root.querySelector("[data-role='grid-stat']");
+    const jumpStat = root.querySelector("[data-role='jump-stat']");
+    const descEl = root.querySelector("[data-role='rf-desc']");
+    const btns = root.querySelectorAll("[data-rf-level]");
+    const rows = scope.querySelectorAll("[data-rf-row]");
+
+    function getStageSrc(key) {
+      const pre = root.querySelector(`.stage-preload img[data-stage='${key}']`);
+      return pre ? pre.src : "";
+    }
+
+    function render() {
+      const lv = LEVELS[activeIdx];
+      btns.forEach((b, i) => b.classList.toggle("active", i === activeIdx));
+      rows.forEach((r) => r.classList.toggle("row-hi", Number(r.dataset.rfRow) === activeIdx));
+
+      const boxPct = Math.max(5.5, Math.min(100, (lv.rf / 128.0) * 100));
+      const leftPct = Math.max(0, Math.min(100 - boxPct, cxFrac * 100 - boxPct / 2));
+      const topPct = Math.max(0, Math.min(100 - boxPct, cyFrac * 100 - boxPct / 2));
+
+      rfOverlay.style.left = leftPct + "%";
+      rfOverlay.style.top = topPct + "%";
+      rfOverlay.style.width = boxPct + "%";
+      rfOverlay.style.height = boxPct + "%";
+
+      rfDot.style.left = (cxFrac * 100) + "%";
+      rfDot.style.top = (cyFrac * 100) + "%";
+
+      const src = getStageSrc(lv.key);
+      if (src) fmapImg.src = src;
+      fmapCap.textContent = `BRATS_263 · ${lv.grid} (${lv.ch} ch)`;
+      rfStat.textContent = `${lv.rf} × ${lv.rf} px`;
+      gridStat.textContent = lv.grid;
+      jumpStat.textContent = String(lv.jump);
+      descEl.textContent = lv.desc;
+    }
+
+    btns.forEach((b, i) => b.addEventListener("click", () => { activeIdx = i; render(); }));
+    rows.forEach((r) => r.addEventListener("click", () => {
+      activeIdx = Number(r.dataset.rfRow);
+      render();
+    }));
+    boxWrap.addEventListener("click", (e) => {
+      const rect = boxWrap.getBoundingClientRect();
+      cxFrac = Math.max(0.08, Math.min(0.92, (e.clientX - rect.left) / rect.width));
+      cyFrac = Math.max(0.08, Math.min(0.92, (e.clientY - rect.top) / rect.height));
+      render();
+    });
+    render();
+  }
+
+  // ---------- LAB 3: Interactive U-Net Architecture Inspector (Ch III.02) ----------
+  function initUNetLab() {
+    const root = document.getElementById("lab-unet");
+    if (!root || !window.UNET_LAB_DATA) return;
+    const stages = window.UNET_LAB_DATA.unetStages;
+    const byId = Object.fromEntries(stages.map(s => [s.id, s]));
+    const TOTAL_PARAMS = 1942433;
+
+    const nodes = root.querySelectorAll(".unet-node");
+    const imgEl = root.querySelector("[data-role='insp-img']");
+    const titleEl = root.querySelector("[data-role='insp-title']");
+    const roleEl = root.querySelector("[data-role='insp-role']");
+    const shapeEl = root.querySelector("[data-role='insp-shape']");
+    const paramsEl = root.querySelector("[data-role='insp-params']");
+    const rfEl = root.querySelector("[data-role='insp-rf']");
+    const shareEl = root.querySelector("[data-role='insp-share']");
+    const noteEl = root.querySelector("[data-role='insp-note']");
+
+    function getStageSrc(id) {
+      const pre = root.querySelector(`.stage-preload img[data-stage='${id}']`);
+      return pre ? pre.src : "";
+    }
+
+    function select(id) {
+      const st = byId[id];
+      if (!st) return;
+      nodes.forEach(n => n.classList.toggle("active", n.dataset.stage === id));
+      const src = getStageSrc(id);
+      if (src) imgEl.src = src;
+      titleEl.textContent = st.label;
+      roleEl.textContent = st.role;
+      shapeEl.textContent = st.shape;
+      paramsEl.textContent = st.params.toLocaleString("en-US");
+      rfEl.textContent = st.rf;
+      const pct = (100 * st.params / TOTAL_PARAMS);
+      shareEl.textContent = st.params === 0 ? "0%" : (pct < 0.01 ? "< 0.01%" : pct.toFixed(1) + "%");
+      noteEl.textContent = st.note;
+    }
+
+    nodes.forEach(n => n.addEventListener("click", () => select(n.dataset.stage)));
+    select("bottleneck");
+  }
+
+  // ---------- LAB 4a: Live Logit -> Sigmoid -> Threshold Lab (Ch IV.01) ----------
+  function initThreshLab() {
+    const root = document.getElementById("lab-thresh");
+    if (!root || !window.UNET_LAB_DATA) return;
+    const cases = window.UNET_LAB_DATA.threshCases;
+    let activeCase = "BRATS_263";
+    let tIdx = 9; // index 9 => tau = 0.50
+
+    const canvas = root.querySelector("[data-role='thresh-canvas']");
+    const ctx = canvas.getContext("2d");
+    const slider = root.querySelector("[data-role='thresh-slider']");
+    const tauReadout = root.querySelector("[data-role='tau-val']");
+    const zReadout = root.querySelector("[data-role='z-val']");
+    const diceVal = root.querySelector("[data-role='m-dice']");
+    const precVal = root.querySelector("[data-role='m-prec']");
+    const recVal = root.querySelector("[data-role='m-rec']");
+    const diceBar = root.querySelector("[data-role='b-dice']");
+    const precBar = root.querySelector("[data-role='b-prec']");
+    const recBar = root.querySelector("[data-role='b-rec']");
+    const caseBtns = root.querySelectorAll("[data-case]");
+    const insightEl = root.querySelector("[data-role='thresh-insight']");
+
+    function render() {
+      const c = cases[activeCase];
+      const pt = c.curve[tIdx];
+      const tau = pt.t;
+      const z0 = Math.log(tau / (1 - tau));
+
+      caseBtns.forEach(b => b.classList.toggle("active", b.dataset.case === activeCase));
+      tauReadout.textContent = tau.toFixed(2);
+      zReadout.textContent = `z ≥ ${(z0 >= 0 ? "+" : "") + z0.toFixed(2)}`;
+
+      diceVal.textContent = pt.dice.toFixed(3);
+      precVal.textContent = pt.prec.toFixed(3);
+      recVal.textContent = pt.rec.toFixed(3);
+      diceBar.style.width = (pt.dice * 100).toFixed(1) + "%";
+      precBar.style.width = (pt.prec * 100).toFixed(1) + "%";
+      recBar.style.width = (pt.rec * 100).toFixed(1) + "%";
+
+      // Draw 64x64 real MRI slice + live TP/FP/FN overlay at threshold tau
+      const imgData = ctx.createImageData(64, 64);
+      const d = imgData.data;
+      const tauPct = tau * 100;
+      for (let r = 0; r < 64; r++) {
+        for (let col = 0; col < 64; col++) {
+          const idx = (r * 64 + col) * 4;
+          const g = c.flair[r][col];
+          const pr = c.prob[r][col] >= tauPct ? 1 : 0;
+          const gt = c.gt[r][col];
+          let R = g, G = g, B = g;
+          if (pr === 1 && gt === 1) { // TP teal
+            R = Math.round(g * 0.35 + 38 * 0.65);
+            G = Math.round(g * 0.35 + 184 * 0.65);
+            B = Math.round(g * 0.35 + 142 * 0.65);
+          } else if (pr === 1 && gt === 0) { // FP red
+            R = Math.round(g * 0.30 + 224 * 0.70);
+            G = Math.round(g * 0.30 + 82 * 0.70);
+            B = Math.round(g * 0.30 + 71 * 0.70);
+          } else if (pr === 0 && gt === 1) { // FN Yves Klein Blue
+            R = Math.round(g * 0.25 + 77 * 0.75);
+            G = Math.round(g * 0.25 + 124 * 0.75);
+            B = Math.round(g * 0.25 + 255 * 0.75);
+          }
+          d[idx] = R; d[idx + 1] = G; d[idx + 2] = B; d[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      if (activeCase === "BRATS_263") {
+        insightEl.textContent = `BRATS_263 (z=${c.z}): Sharp logits keep 3D Dice stable near 0.935 across τ ∈ [0.20, 0.85].`;
+      } else {
+        insightEl.textContent = `BRATS_321 (z=${c.z}): Raising τ trims red FP halos (Dice 0.588 → 0.660), yet high-confidence FPs persist even at τ = 0.95.`;
+      }
+    }
+
+    slider.addEventListener("input", () => {
+      tIdx = parseInt(slider.value, 10);
+      render();
+    });
+    slider.addEventListener("keydown", (e) => e.stopPropagation());
+    caseBtns.forEach(b => b.addEventListener("click", () => { activeCase = b.dataset.case; render(); }));
+    render();
+  }
+
+  // ---------- LAB 4b: BCE vs Soft Dice Class-Imbalance Lab (Ch IV.03) ----------
+  function initLossLab() {
+    const root = document.getElementById("lab-loss");
+    if (!root) return;
+
+    const sTumor = root.querySelector("[data-slider='tumor']");
+    const sFn = root.querySelector("[data-slider='fn']");
+    const sFp = root.querySelector("[data-slider='fp']");
+    const vTumor = root.querySelector("[data-val='tumor']");
+    const vFn = root.querySelector("[data-val='fn']");
+    const vFp = root.querySelector("[data-val='fp']");
+
+    const kAcc = root.querySelector("[data-kpi='acc']");
+    const kBce = root.querySelector("[data-kpi='bce']");
+    const kDice = root.querySelector("[data-kpi='dice']");
+    const kHyb = root.querySelector("[data-kpi='hyb']");
+    const bAcc = root.querySelector("[data-bar='acc']");
+    const bBce = root.querySelector("[data-bar='bce']");
+    const bDice = root.querySelector("[data-bar='dice']");
+    const bHyb = root.querySelector("[data-bar='hyb']");
+    const presets = root.querySelectorAll("[data-loss-preset]");
+
+    function render() {
+      const tumorFrac = parseFloat(sTumor.value) / 100.0; // e.g. 0.018
+      const fnFrac = parseFloat(sFn.value) / 100.0;       // fraction of tumor missed
+      const fpRel = parseFloat(sFp.value) / 100.0;        // FP area relative to tumor size
+
+      vTumor.textContent = (tumorFrac * 100).toFixed(1) + "%";
+      vFn.textContent = Math.round(fnFrac * 100) + "%";
+      vFp.textContent = Math.round(fpRel * 100) + "%";
+
+      const tp = tumorFrac * (1 - fnFrac);
+      const fn = tumorFrac * fnFrac;
+      const fp = Math.min(1 - tumorFrac, tumorFrac * fpRel);
+      const tn = Math.max(0, 1 - tumorFrac - fp);
+
+      // Simulate confident model probabilities: p=0.95 for predicted positive, p=0.02 for predicted negative
+      const pPos = 0.95, pNeg = 0.02;
+      const acc = tp + tn;
+      const bce = -(
+        tp * Math.log(pPos) +
+        fn * Math.log(pNeg) +
+        fp * Math.log(1 - pPos) +
+        tn * Math.log(1 - pNeg)
+      );
+      const sumP = (tp + fp) * pPos + (fn + tn) * pNeg;
+      const sumY = tp + fn;
+      const inter = tp * pPos + fn * pNeg;
+      const softDice = 1.0 - (2 * inter + 1e-5) / (sumP + sumY + 1e-5);
+      const hyb = bce + softDice;
+
+      kAcc.textContent = (acc * 100).toFixed(1) + "%";
+      kBce.textContent = bce.toFixed(3);
+      kDice.textContent = softDice.toFixed(3);
+      kHyb.textContent = hyb.toFixed(3);
+
+      bAcc.style.width = (acc * 100).toFixed(1) + "%";
+      bBce.style.width = Math.min(100, bce * 100).toFixed(1) + "%";
+      bDice.style.width = Math.min(100, softDice * 100).toFixed(1) + "%";
+      bHyb.style.width = Math.min(100, (hyb / 2.0) * 100).toFixed(1) + "%";
+    }
+
+    const LOSS_PRESETS = {
+      allzero: { t: 1.8, fn: 100, fp: 0 },
+      fpheavy: { t: 1.8, fn: 2, fp: 130 },
+      good:    { t: 1.8, fn: 8, fp: 8 },
+      large:   { t: 22.0, fn: 100, fp: 0 },
+    };
+
+    [sTumor, sFn, sFp].forEach(s => {
+      s.addEventListener("input", () => {
+        presets.forEach(p => p.classList.remove("active"));
+        render();
+      });
+      s.addEventListener("keydown", (e) => e.stopPropagation());
+    });
+
+    presets.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cfg = LOSS_PRESETS[btn.dataset.lossPreset];
+        if (!cfg) return;
+        sTumor.value = String(cfg.t);
+        sFn.value = String(cfg.fn);
+        sFp.value = String(cfg.fp);
+        presets.forEach(p => p.classList.toggle("active", p === btn));
+        render();
+      });
+    });
+
+    render();
+  }
+
+  // ---------- LAB 3b: Interactive Complete 32-Op U-Net Ledger (Ch III.05) ----------
+  function initLedgerLab() {
+    const root = document.getElementById("lab-ledger");
+    if (!root) return;
+
+    const ROWS = [
+      { g: "enc",  op: "Enc 1 · Conv 1",            inp: "(B, {C}, 128, 128)", wt: "(16, {C}, 3, 3)",  w1: 144,    w2: 288,    b: 0,   bn: 32,  out: "(B, 16, 128, 128)" },
+      { g: "enc",  op: "Enc 1 · Conv 2",            inp: "(B, 16, 128, 128)",  wt: "(16, 16, 3, 3)",   w: 2304,              b: 0,   bn: 32,  out: "(B, 16, 128, 128)", skip: 1 },
+      { g: "enc",  op: "MaxPool2d(2, 2)",           inp: "(B, 16, 128, 128)",  wt: "—",                w: 0,                 b: 0,   bn: 0,   out: "(B, 16, 64, 64)",   struct: true },
+      { g: "enc",  op: "Enc 2 · Conv 1",            inp: "(B, 16, 64, 64)",    wt: "(32, 16, 3, 3)",   w: 4608,              b: 0,   bn: 64,  out: "(B, 32, 64, 64)" },
+      { g: "enc",  op: "Enc 2 · Conv 2",            inp: "(B, 32, 64, 64)",    wt: "(32, 32, 3, 3)",   w: 9216,              b: 0,   bn: 64,  out: "(B, 32, 64, 64)",   skip: 2 },
+      { g: "enc",  op: "MaxPool2d(2, 2)",           inp: "(B, 32, 64, 64)",    wt: "—",                w: 0,                 b: 0,   bn: 0,   out: "(B, 32, 32, 32)",   struct: true },
+      { g: "enc",  op: "Enc 3 · Conv 1",            inp: "(B, 32, 32, 32)",    wt: "(64, 32, 3, 3)",   w: 18432,             b: 0,   bn: 128, out: "(B, 64, 32, 32)" },
+      { g: "enc",  op: "Enc 3 · Conv 2",            inp: "(B, 64, 32, 32)",    wt: "(64, 64, 3, 3)",   w: 36864,             b: 0,   bn: 128, out: "(B, 64, 32, 32)",   skip: 3 },
+      { g: "enc",  op: "MaxPool2d(2, 2)",           inp: "(B, 64, 32, 32)",    wt: "—",                w: 0,                 b: 0,   bn: 0,   out: "(B, 64, 16, 16)",   struct: true },
+      { g: "enc",  op: "Enc 4 · Conv 1",            inp: "(B, 64, 16, 16)",    wt: "(128, 64, 3, 3)",  w: 73728,             b: 0,   bn: 256, out: "(B, 128, 16, 16)" },
+      { g: "enc",  op: "Enc 4 · Conv 2",            inp: "(B, 128, 16, 16)",   wt: "(128, 128, 3, 3)", w: 147456,            b: 0,   bn: 256, out: "(B, 128, 16, 16)",  skip: 4 },
+      { g: "enc",  op: "MaxPool2d(2, 2)",           inp: "(B, 128, 16, 16)",   wt: "—",                w: 0,                 b: 0,   bn: 0,   out: "(B, 128, 8, 8)",    struct: true },
+      { g: "bot",  op: "Bottleneck · Conv 1",       inp: "(B, 128, 8, 8)",     wt: "(256, 128, 3, 3)", w: 294912,            b: 0,   bn: 512, out: "(B, 256, 8, 8)",    heavy: true },
+      { g: "bot",  op: "Dropout2d(0.1)",            inp: "(B, 256, 8, 8)",     wt: "—",                w: 0,                 b: 0,   bn: 0,   out: "(B, 256, 8, 8)",    struct: true },
+      { g: "bot",  op: "Bottleneck · Conv 2",       inp: "(B, 256, 8, 8)",     wt: "(256, 256, 3, 3)", w: 589824,            b: 0,   bn: 512, out: "(B, 256, 8, 8)",    heavy: true },
+      { g: "dec1", op: "UpConv 4 · ConvTranspose2d",inp: "(B, 256, 8, 8)",     wt: "(256, 128, 2, 2)*",w: 131072,            b: 128, bn: 0,   out: "(B, 128, 16, 16)" },
+      { g: "dec1", op: "Concat (Skip 4, x)",        inp: "(B,128,16²) + (B,128,16²)", wt: "—",         w: 0,                 b: 0,   bn: 0,   out: "(B, 256, 16, 16)",  struct: true, skip: 4 },
+      { g: "dec1", op: "Dec 4 · Conv 1",            inp: "(B, 256, 16, 16)",   wt: "(128, 256, 3, 3)", w: 294912,            b: 0,   bn: 256, out: "(B, 128, 16, 16)",  heavy: true },
+      { g: "dec1", op: "Dec 4 · Conv 2",            inp: "(B, 128, 16, 16)",   wt: "(128, 128, 3, 3)", w: 147456,            b: 0,   bn: 256, out: "(B, 128, 16, 16)" },
+      { g: "dec1", op: "UpConv 3 · ConvTranspose2d",inp: "(B, 128, 16, 16)",   wt: "(128, 64, 2, 2)*", w: 32768,             b: 64,  bn: 0,   out: "(B, 64, 32, 32)" },
+      { g: "dec1", op: "Concat (Skip 3, x)",        inp: "(B,64,32²) + (B,64,32²)",   wt: "—",         w: 0,                 b: 0,   bn: 0,   out: "(B, 128, 32, 32)",  struct: true, skip: 3 },
+      { g: "dec1", op: "Dec 3 · Conv 1",            inp: "(B, 128, 32, 32)",   wt: "(64, 128, 3, 3)",  w: 73728,             b: 0,   bn: 128, out: "(B, 64, 32, 32)" },
+      { g: "dec1", op: "Dec 3 · Conv 2",            inp: "(B, 64, 32, 32)",    wt: "(64, 64, 3, 3)",   w: 36864,             b: 0,   bn: 128, out: "(B, 64, 32, 32)" },
+      { g: "dec2", op: "UpConv 2 · ConvTranspose2d",inp: "(B, 64, 32, 32)",    wt: "(64, 32, 2, 2)*",  w: 8192,              b: 32,  bn: 0,   out: "(B, 32, 64, 64)" },
+      { g: "dec2", op: "Concat (Skip 2, x)",        inp: "(B,32,64²) + (B,32,64²)",   wt: "—",         w: 0,                 b: 0,   bn: 0,   out: "(B, 64, 64, 64)",   struct: true, skip: 2 },
+      { g: "dec2", op: "Dec 2 · Conv 1",            inp: "(B, 64, 64, 64)",    wt: "(32, 64, 3, 3)",   w: 18432,             b: 0,   bn: 64,  out: "(B, 32, 64, 64)" },
+      { g: "dec2", op: "Dec 2 · Conv 2",            inp: "(B, 32, 64, 64)",    wt: "(32, 32, 3, 3)",   w: 9216,              b: 0,   bn: 64,  out: "(B, 32, 64, 64)" },
+      { g: "dec2", op: "UpConv 1 · ConvTranspose2d",inp: "(B, 32, 64, 64)",    wt: "(32, 16, 2, 2)*",  w: 2048,              b: 16,  bn: 0,   out: "(B, 16, 128, 128)" },
+      { g: "dec2", op: "Concat (Skip 1, x)",        inp: "(B,16,128²) + (B,16,128²)", wt: "—",         w: 0,                 b: 0,   bn: 0,   out: "(B, 32, 128, 128)", struct: true, skip: 1 },
+      { g: "dec2", op: "Dec 1 · Conv 1",            inp: "(B, 32, 128, 128)",  wt: "(16, 32, 3, 3)",   w: 4608,              b: 0,   bn: 32,  out: "(B, 16, 128, 128)" },
+      { g: "dec2", op: "Dec 1 · Conv 2",            inp: "(B, 16, 128, 128)",  wt: "(16, 16, 3, 3)",   w: 2304,              b: 0,   bn: 32,  out: "(B, 16, 128, 128)" },
+      { g: "dec2", op: "final_conv (1 × 1)",        inp: "(B, 16, 128, 128)",  wt: "(1, 16, 1, 1)",    w: 16,                b: 1,   bn: 0,   out: "(B, 1, 128, 128)",  head: true },
+    ];
+
+    const MAX_W = 589824;
+    const TAB_META = {
+      all:  { label: "Grand Total (32 ops)" },
+      enc:  { label: "Encoder subtotal (12 ops)" },
+      bot:  { label: "Bottleneck subtotal (3 ops)" },
+      dec1: { label: "Dec 4–3 subtotal (8 ops)" },
+      dec2: { label: "Dec 2–1 & Head subtotal (9 ops)" },
+    };
+
+    let activeTab = "all";
+    let inCh = 2;
+    let activeSkip = null;
+
+    const tbody = root.querySelector("[data-role='ledger-body']");
+    const tfoot = root.querySelector("[data-role='ledger-foot']");
+    const scrollWrap = root.querySelector("[data-role='ledger-scroll']");
+    const tabBtns = root.querySelectorAll("[data-ledger-tab]");
+    const chBtns = root.querySelectorAll("[data-ledger-ch]");
+    const segBtns = root.querySelectorAll("[data-ledger-jump]");
+
+    const fmt = (n) => n.toLocaleString("en-US");
+    const rowW = (r) => (r.w1 !== undefined ? (inCh === 2 ? r.w2 : r.w1) : r.w);
+
+    function applySkipHighlight() {
+      tbody.querySelectorAll("tr").forEach((tr) => {
+        const sk = tr.dataset.skip ? Number(tr.dataset.skip) : null;
+        tr.classList.toggle("is-skip-hi", activeSkip !== null && sk === activeSkip);
+      });
+    }
+
+    function render() {
+      tabBtns.forEach((b) => b.classList.toggle("active", b.dataset.ledgerTab === activeTab));
+      chBtns.forEach((b) => b.classList.toggle("active", Number(b.dataset.ledgerCh) === inCh));
+      segBtns.forEach((b) => b.classList.toggle("active", b.dataset.ledgerJump === activeTab));
+
+      const grandW = ROWS.reduce((s, r) => s + rowW(r), 0);
+      const grandB = ROWS.reduce((s, r) => s + r.b, 0);
+      const grandBn = ROWS.reduce((s, r) => s + r.bn, 0);
+      const grandTotal = grandW + grandB + grandBn;
+
+      const shown = activeTab === "all" ? ROWS : ROWS.filter((r) => r.g === activeTab);
+      const subW = shown.reduce((s, r) => s + rowW(r), 0);
+      const subB = shown.reduce((s, r) => s + r.b, 0);
+      const subBn = shown.reduce((s, r) => s + r.bn, 0);
+      const subTotal = subW + subB + subBn;
+
+      tbody.innerHTML = "";
+      shown.forEach((r, i) => {
+        const tr = document.createElement("tr");
+        if (r.struct) tr.classList.add("is-struct");
+        if (r.heavy) tr.classList.add("is-heavy");
+        if (r.head) tr.classList.add("is-head");
+        if (r.w1 !== undefined) tr.classList.add("is-input-row");
+        if (r.skip) tr.dataset.skip = String(r.skip);
+
+        const wVal = rowW(r);
+        const pct = Math.min(100, (wVal / MAX_W) * 100);
+        const wStr = wVal === 0 ? "0" : (r.b > 0 ? `${fmt(wVal)} <span class="lg-bias">(+ ${r.b})</span>` : fmt(wVal));
+        const inpStr = r.inp.replace("{C}", String(inCh));
+        const wtStr = r.wt.replace("{C}", String(inCh));
+        const skipTag = r.skip && !r.struct ? ` <span class="lg-skip-tag">Skip ${r.skip}</span>` : "";
+        const logitTag = r.head ? ` <span class="lg-logit-tag">logit</span>` : "";
+
+        tr.innerHTML =
+          `<td class="col-op">${r.op}</td>` +
+          `<td class="col-in">${inpStr}</td>` +
+          `<td class="col-wt">${wtStr}</td>` +
+          `<td class="col-w num"><span class="lg-bar" style="width:${pct.toFixed(1)}%"></span><span class="lg-val">${wStr}</span></td>` +
+          `<td class="col-bn num">${r.bn === 0 ? "0" : fmt(r.bn)}</td>` +
+          `<td class="col-out">${r.out}${skipTag}${logitTag}</td>`;
+
+        if (r.skip) {
+          tr.addEventListener("mouseenter", () => { activeSkip = r.skip; applySkipHighlight(); });
+          tr.addEventListener("mouseleave", () => { activeSkip = null; applySkipHighlight(); });
+        }
+        tbody.appendChild(tr);
+      });
+
+      const modeTag = inCh === 2 ? "FLAIR + T1gd · 2 ch" : "FLAIR only · 1 ch";
+      const pctOfAll = ((100 * subTotal) / grandTotal).toFixed(1);
+      if (tfoot) {
+        if (activeTab === "all") {
+          tfoot.innerHTML =
+            `<div class="lt-left"><b>Total (${modeTag})</b> <span class="lg-delta">${inCh === 2 ? "+144 weights vs. 1 ch (+0.007%)" : "baseline unimodal"}</span></div>` +
+            `<div class="lt-right">` +
+              `<span>Weights: <b>${fmt(grandW)}</b> <span class="lg-bias">(+ ${grandB} bias)</span></span>` +
+              `<span>BN: <b>${fmt(grandBn)}</b></span>` +
+              `<b class="lg-grand">= ${fmt(grandTotal)} params</b>` +
+            `</div>`;
+        } else {
+          tfoot.innerHTML =
+            `<div class="lt-left"><b>${TAB_META[activeTab].label}</b> <span class="lg-delta">${pctOfAll}% of ${fmt(grandTotal)} (${modeTag})</span></div>` +
+            `<div class="lt-right">` +
+              `<span>Weights: <b>${fmt(subW)}</b>${subB > 0 ? ` <span class="lg-bias">(+ ${subB} bias)</span>` : ""}</span>` +
+              `<span>BN: <b>${fmt(subBn)}</b></span>` +
+              `<b class="lg-grand">= ${fmt(subTotal)} params</b>` +
+            `</div>`;
+        }
+      }
+      scrollWrap.scrollTop = 0;
+      applySkipHighlight();
+    }
+
+    tabBtns.forEach((b) => b.addEventListener("click", () => { activeTab = b.dataset.ledgerTab; render(); }));
+    segBtns.forEach((b) => b.addEventListener("click", () => {
+      const next = b.dataset.ledgerJump;
+      activeTab = (activeTab === next) ? "all" : next;
+      render();
+    }));
+    chBtns.forEach((b) => b.addEventListener("click", () => { inCh = Number(b.dataset.ledgerCh); render(); }));
+    scrollWrap.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
+
+    const KEY_MAP = { "0": "all", "1": "enc", "2": "bot", "3": "dec1", "4": "dec2" };
+    window.addEventListener("keydown", (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      const sec = root.closest("section");
+      if (!sec || !sec.classList.contains("present")) return;
+      if (KEY_MAP[e.key]) {
+        activeTab = KEY_MAP[e.key];
+        render();
+      }
+    });
+
+    render();
+  }
+
+  function bootAll() {
+    initConvLab();
+    initRFLab();
+    initUNetLab();
+    initLedgerLab();
+    initThreshLab();
+    initLossLab();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootAll, { once: true });
+  } else {
+    bootAll();
+  }
+})();
+</script>

@@ -1,0 +1,36 @@
+{
+  "run_name": "t1gd_bce_dice",
+  "device": "mps",
+  "modalities": [
+    "T1gd"
+  ],
+  "modality_indices": [
+    2
+  ],
+  "loss": "bce_dice",
+  "epochs": 15,
+  "batch_size": 32,
+  "lr": 0.001,
+  "image_size": 128,
+  "features": [
+    16,
+    32,
+    64,
+    128
+  ],
+  "dropout": 0.1,
+  "trainable_params": 1942289,
+  "slice_range": [
+    30,
+    125
+  ],
+  "num_cases": 150,
+  "split_counts": {
+    "train": 100,
+    "val": 25,
+    "test": 25
+  },
+  "seed": 42,
+  "threshold": 0.5,
+  "augment": true
+}

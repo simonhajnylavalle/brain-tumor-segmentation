@@ -1,0 +1,296 @@
+## U-Net *validation performance* across epochs {#checkpoint data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="01 / Validation & checkpoints"}
+
+After each epoch, `train.py` scores all *25 validation patients* in 3D and saves `best_model.pt` whenever mean validation 3D Dice rises.
+
+:::: {.pair-wide}
+<div class="card specimen">
+<img src="../../_figures/val-curves-all.png" alt="Validation 3D Dice trajectories across all five runs over 15 epochs with circles marking saved checkpoints" style="width:100%;height:340px;object-fit:contain;">
+</div>
+
+<div class="detail">
+<h3>Three experimental safeguards</h3>
+<p><b>1 · Validation selection, zero test leakage:</b> Model selection uses <em>only</em> the 25 validation patients (scored every epoch). The 25 held-out test patients stay untouched until epoch 15 ends, then score <code>best_model.pt</code> once.</p>
+
+<p style="margin-top:10px;"><b>2 · Early convergence:</b> Every FLAIR-bearing run peaks within <em>epochs 2–6</em> near <code>0.82–0.83</code> — keeping final epoch 15 weights would degrade generalization.</p>
+
+<p style="margin-top:10px;"><b>3 · Immediate modality gap:</b> Even on validation, <code>T1gd</code> alone plateaus far lower (<code>0.555</code> at epoch 12) than any model seeing FLAIR.</p>
+</div>
+::::
+
+::: {.choice}
+**Factorial design (`train.py`)** Five runs share one central baseline (`FLAIR + T1gd` · `BCE + Soft Dice`): *RQ1* varies MRI contrasts (`T1gd`, `FLAIR`, `FLAIR+T1gd`); *RQ2* varies loss (`BCE`, `BCE+Dice`, `Soft Dice`).
+:::
+
+## Patient-level *3D evaluation* {#inference data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="02 / Patient-level 3D evaluation"}
+
+Training updates on 2D slices; `evaluate_patients()` runs each patient’s full 95-slice stack and scores overlap in 3D.
+
+<div class="flow-strip" style="margin-bottom:18px;">
+<div class="flow-node"><b>images (95, C, 128²)</b><span>Full stack · <code>&#64;no_grad()</code></span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node"><b>σ(logits) ≥ 0.5</b><span>Binary mask per plane</span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node"><b>3D Volume</b><span><code>95 × 128 × 128</code> mask</span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node"><b>TP, FP, FN</b><span>Summed across patient</span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node highlight-ikb"><b style="color:var(--ikb-bright);">1 Score / Patient</b><span>Equal mean over n = 25</span></div>
+</div>
+
+<div class="inf-grid">
+<div class="inf-col">
+<h3>Overlap &amp; boundary trade-off metrics</h3>
+
+<div class="card specimen inf-eq-plate">
+<div class="inf-eq-grid">
+<div class="inf-eq-cell is-primary">
+<div class="inf-eq-label is-ikb">DICE · HARMONIC MEAN</div>
+<div class="inf-eq-math">$$\text{Dice} = \dfrac{2\,\text{TP}}{2\,\text{TP} + \text{FP} + \text{FN}}$$</div>
+</div>
+<div class="inf-eq-cell">
+<div class="inf-eq-label">IOU · JACCARD INDEX</div>
+<div class="inf-eq-math">$$\text{IoU} = \dfrac{\text{TP}}{\text{TP} + \text{FP} + \text{FN}}$$</div>
+</div>
+<div class="inf-eq-cell">
+<div class="inf-eq-label">PRECISION · FALSE-ALARM CONTROL</div>
+<div class="inf-eq-math">$$\text{Precision} = \dfrac{\text{TP}}{\text{TP} \,+\, \text{FP}}$$</div>
+</div>
+<div class="inf-eq-cell">
+<div class="inf-eq-label">RECALL · LESION SENSITIVITY</div>
+<div class="inf-eq-math">$$\text{Recall} = \dfrac{\text{TP}}{\text{TP} \,+\, \text{FN}}$$</div>
+</div>
+</div>
+</div>
+
+<p class="inf-subnote"><em>Precision</em> asks how much flagged tissue is truly tumor; <em>Recall</em> asks how much expert tumor is recovered; <em>Dice</em> is their harmonic mean.</p>
+</div>
+
+<div class="inf-col">
+<h3>Patient-equal averaging &amp; cohort audits</h3>
+
+<p><b>Equal weight per patient (macro-average):</b> Every patient receives one 3D Dice score averaged equally over $n = 25$ — preventing one giant tumor from drowning out tiny-lesion failures in the global mean.</p>
+
+<p style="margin-top:11px;"><b>Tumor-size stratification:</b> Separately, patients are split at the cohort median (<code>19,109</code> voxels) into <em>Small-</em> and <em>Large-Tumor Dice</em> to compare performance across lesion sizes.</p>
+
+<p style="margin-top:11px;"><b>Post-hoc subregion recall (<code>evaluation.py</code>):</b> Even with a single whole-tumor head, scoring recall inside expert <b>Edema (1)</b>, <b>Non-enhancing (2)</b>, and <b>Enhancing (3)</b> exposes <em>which biology</em> each model detects.</p>
+</div>
+</div>
+
+::: {.choice}
+**Patient-level scoring (`evaluation.py`)** Computing both loss and 3D overlap per patient eliminates empty-slice `0 / 0` artifacts and weights every brain identically regardless of lesion volume.
+:::
+
+## Research question 1: *bimodal vs. unimodal* performance {#modalities data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="03 / RQ1: Bimodal vs. unimodal"}
+
+With `BCE + Soft Dice` fixed, pairing *FLAIR + T1gd* yields the highest mean 3D Dice (`0.833`) and resolves *opposite* single-modality failure cases.
+
+<div class="rq1-grid">
+<div class="rq1-left">
+<table>
+<thead><tr><th>MRI Input</th><th>3D Dice (mean ± SD)</th><th>Prec.</th><th>Recall</th><th>Small</th></tr></thead>
+<tbody>
+<tr><td>T1gd only</td><td>0.646 ± 0.216</td><td>0.751</td><td>0.616</td><td>0.557</td></tr>
+<tr><td>FLAIR only</td><td>0.805 ± 0.110</td><td><b>0.871</b></td><td>0.777</td><td>0.786</td></tr>
+<tr class="row-hi"><td><b>FLAIR + T1gd</b></td><td><b>0.833 ± 0.085</b></td><td>0.856</td><td><b>0.831</b></td><td><b>0.788</b></td></tr>
+</tbody>
+</table>
+
+<div class="rq1-notes">
+<h3>Two-way modality complementarity</h3>
+<p><b>FLAIR captures edema (<em>BRATS_258</em>):</b> <code>T1gd</code> alone misses nearly half of peritumoral edema (<code>51.5%</code> cohort recall; case Dice jumps <code>0.452 → 0.880</code> with FLAIR).</p>
+<p style="margin-top:10px;"><b>T1gd rescues low-FLAIR cores (<em>BRATS_243</em>):</b> Where FLAIR signal is faint (<code>0.509</code>), adding T1gd restores the core (<code>0.889</code>), lifts enhancing recall to <em>92.8%</em>, and cuts inter-patient SD (<code>0.110 → 0.085</code>).</p>
+</div>
+</div>
+
+<div class="rq1-right">
+<div class="card specimen rq1-chart">
+<img src="../../_figures/rq1-subregions.png" alt="Grouped bar chart of whole-tumor Dice and edema, non-enhancing, and enhancing subregion recalls across MRI modalities">
+</div>
+<p class="caption">Held-out test cohort ($n = 25$): whole-tumor 3D Dice alongside post-hoc recall inside expert edema, non-enhancing, and enhancing tissue compartments.</p>
+</div>
+</div>
+
+::: {.choice}
+**Two-way clinical complementarity (RQ1)** Neither contrast alone suffices: FLAIR drives global whole-tumor coverage (`+15.9` pts over T1gd), while T1gd rescues *low-FLAIR enhancing cores* and tightens reliability.
+:::
+
+## Research question 2: *loss function ablation* {#loss-results data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="04 / RQ2: Loss functions"}
+
+Holding *FLAIR + T1gd* fixed, both overlap-aware losses beat pixelwise BCE across 20 of 25 patients, with the sharpest gains on tiny lesions.
+
+:::: {.pair-equal}
+<div>
+<table>
+<thead><tr><th>Training Loss</th><th>Val Dice</th><th>Test Dice</th><th>Small</th><th>Large</th></tr></thead>
+<tbody>
+<tr><td>BCE</td><td>0.822</td><td>0.817 ± 0.100</td><td>0.768</td><td>0.871</td></tr>
+<tr><td>BCE + Soft Dice</td><td><b>0.834</b></td><td>0.833 ± 0.085</td><td>0.788</td><td>0.881</td></tr>
+<tr class="row-hi"><td><b>Soft Dice</b></td><td>0.827</td><td><b>0.839 ± 0.079</b></td><td><b>0.797</b></td><td><b>0.885</b></td></tr>
+</tbody>
+</table>
+
+<div style="margin-top:14px;">
+<h3>Reading both comparisons honestly</h3>
+<p style="font-size:14.8px;"><b>1 · Overlap vs. pure BCE:</b> Soft Dice wins on <em>20 / 25</em> patients (<code>+2.21</code> pts mean) and adds <em>+2.92 pts on small tumors</em> — rescuing the smallest lesion <code>BRATS_438</code> (<code>5,419</code> vox) by <em>+13.5 pts</em> (<code>0.591 → 0.726</code>).</p>
+<p style="font-size:14.8px;margin-top:8px;"><b>2 · Soft Dice vs. Hybrid:</b> Hybrid led on validation (<code>0.834</code> vs. <code>0.827</code>); Soft Dice edges ahead on test by <code>+0.62</code> pts (<code>14/25</code>). Because raw BCE (<code>~0.012</code>) is ~10× smaller than Soft Dice (<code>~0.31</code>), the 1:1 hybrid behaves nearly like Soft Dice.</p>
+</div>
+</div>
+
+<div>
+<div class="card specimen" style="padding:10px;">
+<img src="../../_figures/rq2-paired-loss.png" alt="Paired patient 3D Dice differences for Soft Dice minus Hybrid and Soft Dice minus BCE" style="width:100%;height:336px;object-fit:contain;">
+</div>
+<p class="caption">Each dot is one paired patient (circle = small tumor $\le 19{,}109$ vox; diamond = large). Three small-tumor rescues jump <em>+10 to +13.5 pts</em> over plain BCE.</p>
+</div>
+::::
+
+::: {.choice}
+**Key takeaway (RQ2)** Never over-interpret a `+0.62` pt single-seed test lead when validation ranked inversely; the robust finding is that *adding Soft Dice reliably rescues small tumors* under 56:1 imbalance.
+:::
+
+## 3D visualization: *U-Net prediction and expert labels* {#mri-3d data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="05 / Interactive 3D"}
+
+<div class="viewer-layout">
+```{=html}
+<div id="brats-3d-root" class="v3d-shell">
+  <div class="v3d-top">
+    <div style="display:flex;align-items:baseline;gap:12px;">
+      <b style="font-size:14.5px;color:#ffffff;">BRATS_263</b>
+      <span style="font-family:var(--font-serif);font-style:italic;font-size:13.5px;color:var(--ikb-bright);">3D Dice 0.936</span>
+    </div>
+    <div class="lab-btn-row">
+      <button type="button" class="lab-btn active" data-v3d-view="iso">3D</button>
+      <button type="button" class="lab-btn" data-v3d-view="axial">Axial</button>
+      <button type="button" class="lab-btn" data-v3d-view="sagittal">Sagittal</button>
+      <button type="button" class="lab-btn" data-v3d-view="coronal">Coronal</button>
+      <button type="button" class="lab-btn" data-v3d="spin">Spin</button>
+    </div>
+  </div>
+  <div class="v3d-main">
+    <div id="v3d-stage" class="v3d-stage">
+      <canvas id="v3d-canvas"></canvas>
+      <div class="v3d-hud top">Drag to orbit · scroll to zoom</div>
+      <div class="v3d-hud bot" data-v3d="hud-slice">Axial plane z = 70 (peak tumor)</div>
+    </div>
+    <div class="v3d-panel">
+      <div>
+        <div style="font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--on-black-muted);margin-bottom:5px;">Comparison</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:10px;">
+          <button type="button" class="lab-btn" data-v3d-mode="gt" style="padding:4px 0;">GT</button>
+          <button type="button" class="lab-btn" data-v3d-mode="pred" style="padding:4px 0;">U-Net</button>
+          <button type="button" class="lab-btn active" data-v3d-mode="both" style="padding:4px 0;">Both</button>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--on-black-muted);margin:6px 0 3px;padding-top:8px;border-top:1px solid var(--box-rule);">3D Surfaces</div>
+        <label><input type="checkbox" data-chk="brain" checked><span class="v3d-dot" style="background:#b8bec8;"></span>Brain mask</label>
+        <label><input type="checkbox" data-chk="edema" checked><span class="v3d-dot" style="background:#26c6a0;"></span>Edema (cls 1)</label>
+        <label><input type="checkbox" data-chk="nonenh" checked><span class="v3d-dot" style="background:#f0b429;"></span>Non-enh (cls 2)</label>
+        <label><input type="checkbox" data-chk="enh" checked><span class="v3d-dot" style="background:#e8534a;"></span>Enhancing (cls 3)</label>
+        <label><input type="checkbox" data-chk="pred" checked><span class="v3d-dot" style="background:#c875ff;"></span>U-Net prediction</label>
+      </div>
+      <div style="border-top:1px solid var(--box-rule);padding-top:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <label style="line-height:1.2;"><input type="checkbox" data-chk="slice" checked><b>Axial Slice</b></label>
+          <span data-v3d="z-read" style="font-family:var(--font-mono);font-size:12px;color:var(--ikb-bright);">z=70</span>
+        </div>
+        <input type="range" data-v3d="z" min="30" max="124" value="70" style="width:100%;">
+        <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;color:var(--on-black-muted);"><span>z=30</span><span>peak 70</span><span>z=124</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+```
+
+<div class="card compact" style="display:flex;flex-direction:column;justify-content:space-between;">
+<div>
+<img src="../../_figures/case-263-ref.png" alt="BRATS_263 FLAIR at z=70 with solid white expert contour and dashed Klein Blue U-Net contour" style="width:100%;height:242px;object-fit:contain;background:var(--box);">
+<h3 style="margin-top:10px;font-size:15.5px;">Axial reference · z = 70</h3>
+<p style="font-size:13.5px;margin-top:4px;"><span style="color:#ffffff;">Solid white</span> = expert whole tumor<br><span style="color:var(--ikb-bright);">Dashed blue</span> = U-Net prediction</p>
+</div>
+```{=html}
+<div style="border-top:1px solid var(--box-rule);padding-top:8px;margin-top:8px;display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11.5px;color:var(--on-black-text);">
+  <span>3D Dice <b style="color:var(--ikb-bright);">0.936</b></span>
+  <span>Prec <b>0.928</b></span>
+  <span>Rec <b>0.943</b></span>
+</div>
+```
+</div>
+</div>
+
+::: {.choice}
+**Interactive inspection** Orbit the translucent brain directly, toggle *GT / U-Net / Both*, snap to *Axial*, and sweep the slicing plane (`z = 30..124`) through the tumor volume.
+:::
+
+## Failure mode diagnosis: *failure modes of Dice* {#errors data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="06 / Failure mode diagnosis"}
+
+Decomposing 3D Dice into *precision* and *recall* across all 25 test patients exposes two clinically opposite errors that a single mean score conceals.
+
+<div class="error-split">
+<div class="card specimen" style="display:flex;flex-direction:column;justify-content:center;">
+<img src="../../_figures/pr-landscape.png" alt="Precision-Recall landscape with iso-Dice hyperbolas across all 25 test patients highlighting BRATS_263, BRATS_438, and BRATS_321" style="width:100%;height:376px;object-fit:contain;">
+</div>
+
+<div style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+<div class="error-cases-stack">
+<figure style="border-top:3px solid var(--ikb);">
+<img src="../../_figures/BRATS_438-error-dark.png" alt="Under-segmentation error map for BRATS_438">
+<figcaption><b>Under-seg · BRATS_438</b><span>D 0.726 · P 97% · R 58%</span></figcaption>
+</figure>
+
+<figure style="border-top:3px solid var(--data-red);">
+<img src="../../_figures/BRATS_321-error-dark.png" alt="Over-segmentation error map for BRATS_321">
+<figcaption><b>Over-seg · BRATS_321</b><span>D 0.604 · P 43% · R 100%</span></figcaption>
+</figure>
+</div>
+
+<div>
+<h3>Asymmetric clinical risks</h3>
+<p style="font-size:14.5px;"><b>BRATS_438 (smallest lesion, 5,419 vox):</b> ultra-high precision (<code>97.2%</code>), but misses subtle peripheral edema (<em>Klein Blue FN</em>).</p>
+<p style="font-size:14.5px;margin-top:6px;"><b>BRATS_321 (worst Dice, 0.604):</b> recovers <code>99.6%</code> of tumor yet flags bright adjacent non-tumor FLAIR (<em>red FP</em>), cutting precision to <code>43.3%</code>.</p>
+```{=html}
+<div class="err-legend">
+  <span><i class="sw tp"></i>TP</span>
+  <span><i class="sw fp"></i>FP</span>
+  <span><i class="sw fn"></i>FN</span>
+</div>
+```
+</div>
+</div>
+</div>
+
+::: {.choice}
+**Clinical lesson** Identical Dice drops hide *opposite surgical risks*: under-segmentation risks leaving residual tumor behind, while over-segmentation risks irradiating or resecting healthy eloquent brain!
+:::
+
+## Further possible *experiments* {#takeaways data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="07 / Further experiments"}
+
+Four concrete extensions addressing the statistical, volumetric, clinical, and representational limits of our compact 2D U-Net.
+
+<div class="future-grid">
+<div class="future-card">
+<div class="future-head"><span class="future-num">01</span><h3>Statistical power</h3></div>
+<p class="future-why"><b>Current limit:</b> One fixed split (<code>SEED = 42</code>, $n = 25$ test cases) cannot separate <code>+0.62</code> pt differences (Soft Dice vs. Hybrid).</p>
+<p class="future-next"><b>Next experiment:</b> Run <em>5-fold patient cross-validation</em> across all 484 labeled BraTS scans with multiple random seeds, paired Wilcoxon tests, and 95% confidence intervals.</p>
+</div>
+
+<div class="future-card">
+<div class="future-head"><span class="future-num">02</span><h3>2.5D &amp; 3D U-Net</h3></div>
+<p class="future-why"><b>Current limit:</b> Independent 2D axial slices ignore <code>z − 1</code> and <code>z + 1</code> anatomical continuity, contributing to isolated false-positive halos (e.g., <code>BRATS_321</code>).</p>
+<p class="future-next"><b>Next experiment:</b> Stack 3–5 adjacent slices as input channels (<em>2.5D U-Net</em>) at low memory cost, then scale to patch-based <em>3D U-Net</em> (<code>Conv3d</code>) over isotropic 1 mm³ context.</p>
+</div>
+
+<div class="future-card">
+<div class="future-head"><span class="future-num">03</span><h3>Multi-class clinical targets</h3></div>
+<p class="future-why"><b>Current limit:</b> Merging <code>labels &gt; 0</code> into one whole-tumor mask hides the surgical boundary between resectable core and peritumoral edema.</p>
+<p class="future-next"><b>Next experiment:</b> Change <code>out_channels=1</code> → <code>4</code> (<code>+51</code> head weights) with softmax + multi-class Dice/CE to segment <em>Edema (1)</em>, <em>Non-enhancing (2)</em>, and <em>Enhancing (3)</em> directly.</p>
+</div>
+
+<div class="future-card is-accent">
+<div class="future-head"><span class="future-num">04</span><h3>Fine-tuning large pretrained U-Nets</h3></div>
+<p class="future-why"><b>Current limit:</b> Training <code>1.94M</code> parameters from scratch on 100 patients constrains feature richness and triggers early overfitting (epochs 2–6).</p>
+<p class="future-next"><b>Next experiment:</b> Fine-tune a large pretrained encoder–decoder (e.g., <em>nnU-Net</em>, pretrained <code>ConvNeXt</code>/<code>ResNet</code> backbones, or self-supervised 3D medical weights) with frozen-encoder warmup.</p>
+</div>
+</div>
+
+::: {.choice}
+**Navigate freely** Press `M` (or click *INDEX [M]* top-right) to jump to any stage of the 5-column pipeline map, run the interactive labs, or orbit *BRATS_263* in 3D.
+:::

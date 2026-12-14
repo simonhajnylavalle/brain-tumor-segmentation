@@ -1,0 +1,684 @@
+## 2D convolution: *spatial filtering and output tensor geometry* {#cnn-filter data-chapter="II — Elementary mathematical operators" data-part="II" data-topic="01 / Convolution"}
+
+A learnable $K \times K$ kernel slides across each feature map; $K$, padding $P$, and stride $S$ set the output size passed to the next layer.
+
+<div id="lab-conv" class="lab-shell" style="padding:10px 16px;">
+<div class="lab-header" style="padding-bottom:7px;margin-bottom:8px;">
+<div class="lab-title">3 × 3 Convolution Lab — BRATS_263 FLAIR (P = 0, S = 1)</div>
+<div class="lab-btn-row" style="flex-wrap:nowrap;">
+<button type="button" class="lab-btn active" data-preset="vedge">Vertical Edge</button>
+<button type="button" class="lab-btn" data-preset="hedge">Horizontal Edge</button>
+<button type="button" class="lab-btn" data-preset="blob">Tumor Spot</button>
+<button type="button" class="lab-btn" data-preset="blur">Smooth</button>
+<button type="button" class="lab-btn" data-preset="id">Identity</button>
+<button type="button" class="lab-btn" data-action="step" style="border-color:var(--ikb-bright);color:var(--ikb-bright);">Step →</button>
+</div>
+</div>
+
+<div class="conv-lab-grid">
+<div>
+<div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px;color:var(--on-black-muted);white-space:nowrap;"><span><b style="color:var(--on-black);">Input</b> (9 × 9)</span><span data-role="pos-label" style="color:var(--ikb-bright);font-family:var(--font-mono);">Center (4, 4)</span></div>
+<div class="pixel-grid-9" data-role="in-grid"></div>
+<div class="caption" style="margin-top:5px;">Click any interior cell to slide kernel.</div>
+</div>
+
+<div style="text-align:center;">
+<div style="font-size:12px;color:var(--on-black-muted);margin-bottom:4px;"><b style="color:var(--on-black);">3 × 3 kernel</b> (editable)</div>
+<div class="kernel-grid-3" data-role="k-grid"></div>
+<div class="conv-readout">
+<div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;color:var(--on-black-muted);">DOT PRODUCT &nbsp; $Y(r,c) = \sum_{u,v} X_{r+u,c+v}\,K_{u,v}$</div>
+<div class="sum-val" data-role="sum-val">+0</div>
+<div class="sum-eq" data-role="sum-eq"></div>
+</div>
+</div>
+
+<div>
+<div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px;color:var(--on-black-muted);white-space:nowrap;"><span><b style="color:var(--on-black);">Output</b> (7 × 7)</span><span style="color:var(--ikb-bright);">Blue &gt; 0 · Red &lt; 0</span></div>
+<div class="pixel-grid-7" data-role="out-grid"></div>
+<div class="caption" style="margin-top:5px;">Valid (<code>P=0</code>): <code>9→7</code> · U-Net (<code>P=1</code>): <code>128</code>.</div>
+</div>
+</div>
+</div>
+
+<div class="conv-size-strip">
+<div class="eq-box">
+<span class="eq-label">Output spatial size (height or width)</span>
+$$\text{Output Size} = \left\lfloor \frac{W - K + 2P}{S} \right\rfloor + 1$$
+</div>
+<div class="conv-size-meta">
+<p><b>Parameters:</b> <b>W</b> input height/width · <b>K</b> kernel size · <b>P</b> border padding · <b>S</b> stride (step per move).</p>
+<p><b>4D tensor transition:</b> <code>(B, C_in, H, W) → (B, C_out, H_out, W_out)</code> — each layer’s output feeds the next layer’s input.</p>
+<p><b>Examples:</b> Lab (<code>W=9, K=3, P=0, S=1</code>) → <b>7 × 7</b> · U-Net <code>Conv2d</code> (<code>W=128, K=3, P=1, S=1</code>) → <b>128 × 128</b>.</p>
+</div>
+</div>
+
+::: {.choice}
+**What training learns (`unet.py`)** Presets illustrate fixed edge and spot detectors; during training, backpropagation tunes all 9 weights of every 3 × 3 filter directly from *BraTS tumor borders*.
+:::
+
+## Multi-channel convolution: *4D tensors and filter banks* {#multichannel-conv data-chapter="II — Elementary mathematical operators" data-part="II" data-topic="02 / Multi-channel conv"}
+
+Each of the $C_{\text{out}}$ learned filters spans all $C_{\text{in}}$ input channels, summing 3 × 3 responses across channels into one output feature map.
+
+<div class="mc-top-pair">
+<div class="card specimen mc-svg-box">
+```{=html}
+<svg width="564" height="198" viewBox="0 0 564 198" style="display:block;max-width:100%;height:auto;" role="img" aria-label="2x128x128 FLAIR and T1gd input convolved with 16 dual-channel 2x3x3 filters producing 16x128x128 feature maps">
+  <defs>
+    <marker id="mc-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#8b95a5"/>
+    </marker>
+  </defs>
+
+  <!-- Input 2 x 128 x 128 stack -->
+  <rect x="30" y="18" width="96" height="96" fill="rgba(255,255,255,0.07)" stroke="#9ca3af" stroke-width="1.4"/>
+  <rect x="14" y="34" width="96" height="96" fill="rgba(77,124,255,0.16)" stroke="#4d7cff" stroke-width="1.5"/>
+  <!-- 3x3 sliding window cutting through both channels -->
+  <rect x="64" y="48" width="24" height="24" fill="rgba(224,130,61,0.34)" stroke="#e0823d" stroke-width="1.4"/>
+  <rect x="48" y="64" width="24" height="24" fill="rgba(224,130,61,0.34)" stroke="#e0823d" stroke-width="1.4"/>
+  <text x="68" y="158" text-anchor="middle" fill="#ffffff" font-size="13.5" font-family="PT Mono, monospace" font-weight="600">2 × 128 × 128</text>
+  <text x="68" y="177" text-anchor="middle" fill="#a8a8a8" font-size="12" font-family="Avenir Next, sans-serif">FLAIR + T1gd</text>
+
+  <!-- Arrows: Input -> 16 Filters -->
+  <path d="M 134 78 C 166 78, 178 28, 222 28" fill="none" stroke="#8b95a5" stroke-width="1.4" marker-end="url(#mc-arr)"/>
+  <path d="M 134 78 C 170 78, 186 78, 222 78" fill="none" stroke="#8b95a5" stroke-width="1.4" marker-end="url(#mc-arr)"/>
+  <path d="M 134 78 C 166 78, 178 140, 222 140" fill="none" stroke="#8b95a5" stroke-width="1.4" marker-end="url(#mc-arr)"/>
+
+  <!-- Filter F1 (amber, 2 x 3 x 3) -->
+  <g stroke="#e0823d" stroke-width="1.05">
+    <rect x="242" y="8" width="30" height="30" fill="rgba(224,130,61,0.22)"/>
+    <line x1="252" y1="8" x2="252" y2="38"/><line x1="262" y1="8" x2="262" y2="38"/>
+    <line x1="242" y1="18" x2="272" y2="18"/><line x1="242" y1="28" x2="272" y2="28"/>
+    <rect x="234" y="16" width="30" height="30" fill="rgba(224,130,61,0.26)"/>
+    <line x1="244" y1="16" x2="244" y2="46"/><line x1="254" y1="16" x2="254" y2="46"/>
+    <line x1="234" y1="26" x2="264" y2="26"/><line x1="234" y1="36" x2="264" y2="36"/>
+  </g>
+  <text x="284" y="33" fill="#e0823d" font-size="13" font-family="PT Mono, monospace" font-weight="600">F1</text>
+
+  <!-- Filter F2 (teal, 2 x 3 x 3) -->
+  <g stroke="#2aa187" stroke-width="1.05">
+    <rect x="242" y="57" width="30" height="30" fill="rgba(42,161,135,0.22)"/>
+    <line x1="252" y1="57" x2="252" y2="87"/><line x1="262" y1="57" x2="262" y2="87"/>
+    <line x1="242" y1="67" x2="272" y2="67"/><line x1="242" y1="77" x2="272" y2="77"/>
+    <rect x="234" y="65" width="30" height="30" fill="rgba(42,161,135,0.26)"/>
+    <line x1="244" y1="65" x2="244" y2="95"/><line x1="254" y1="65" x2="254" y2="95"/>
+    <line x1="234" y1="75" x2="264" y2="75"/><line x1="234" y1="85" x2="264" y2="85"/>
+  </g>
+  <text x="284" y="82" fill="#2aa187" font-size="13" font-family="PT Mono, monospace" font-weight="600">F2</text>
+
+  <!-- Vertical ellipsis between F2 and F16 -->
+  <circle cx="253" cy="103" r="1.5" fill="#8c8c8c"/>
+  <circle cx="253" cy="109" r="1.5" fill="#8c8c8c"/>
+  <circle cx="253" cy="115" r="1.5" fill="#8c8c8c"/>
+
+  <!-- Filter F16 (Yves Klein Blue, 2 x 3 x 3) -->
+  <g stroke="#4d7cff" stroke-width="1.05">
+    <rect x="242" y="121" width="30" height="30" fill="rgba(77,124,255,0.22)"/>
+    <line x1="252" y1="121" x2="252" y2="151"/><line x1="262" y1="121" x2="262" y2="151"/>
+    <line x1="242" y1="131" x2="272" y2="131"/><line x1="242" y1="141" x2="272" y2="141"/>
+    <rect x="234" y="129" width="30" height="30" fill="rgba(77,124,255,0.28)"/>
+    <line x1="244" y1="129" x2="244" y2="159"/><line x1="254" y1="129" x2="254" y2="159"/>
+    <line x1="234" y1="139" x2="264" y2="139"/><line x1="234" y1="149" x2="264" y2="149"/>
+  </g>
+  <text x="284" y="146" fill="#4d7cff" font-size="13" font-family="PT Mono, monospace" font-weight="600">F16</text>
+
+  <text x="266" y="179" text-anchor="middle" fill="#ffffff" font-size="12" font-family="PT Mono, monospace">16 filters · each 2×3×3</text>
+
+  <!-- Arrows: 16 Filters -> 16 Feature Maps -->
+  <path d="M 310 28 C 350 28, 362 66, 396 74" fill="none" stroke="#8b95a5" stroke-width="1.4" marker-end="url(#mc-arr)"/>
+  <path d="M 310 78 C 346 78, 364 81, 396 83" fill="none" stroke="#8b95a5" stroke-width="1.4" marker-end="url(#mc-arr)"/>
+  <path d="M 316 140 C 352 140, 364 98, 396 92" fill="none" stroke="#8b95a5" stroke-width="1.4" marker-end="url(#mc-arr)"/>
+
+  <!-- Output 16 x 128 x 128 feature map stack (back-to-front) -->
+  <g stroke-width="1.35">
+    <rect x="472" y="20" width="76" height="76" fill="rgba(77,124,255,0.08)" stroke="#4d7cff"/>
+    <rect x="466" y="24" width="76" height="76" fill="rgba(42,161,135,0.07)" stroke="#2aa187"/>
+    <rect x="460" y="28" width="76" height="76" fill="rgba(224,130,61,0.07)" stroke="#e0823d"/>
+    <rect x="454" y="32" width="76" height="76" fill="rgba(77,124,255,0.08)" stroke="#4d7cff"/>
+    <rect x="448" y="36" width="76" height="76" fill="rgba(42,161,135,0.07)" stroke="#2aa187"/>
+    <rect x="442" y="40" width="76" height="76" fill="rgba(224,130,61,0.07)" stroke="#e0823d"/>
+    <rect x="436" y="44" width="76" height="76" fill="rgba(77,124,255,0.08)" stroke="#4d7cff"/>
+    <rect x="430" y="48" width="76" height="76" fill="rgba(42,161,135,0.08)" stroke="#2aa187"/>
+    <rect x="424" y="52" width="76" height="76" fill="rgba(224,130,61,0.08)" stroke="#e0823d"/>
+    <rect x="418" y="56" width="76" height="76" fill="rgba(77,124,255,0.10)" stroke="#4d7cff"/>
+    <rect x="412" y="60" width="76" height="76" fill="rgba(42,161,135,0.10)" stroke="#2aa187"/>
+    <rect x="406" y="64" width="76" height="76" fill="rgba(224,130,61,0.12)" stroke="#e0823d"/>
+  </g>
+  <text x="478" y="162" text-anchor="middle" fill="#ffffff" font-size="13.5" font-family="PT Mono, monospace" font-weight="600">16 × 128 × 128</text>
+  <text x="478" y="180" text-anchor="middle" fill="#a8a8a8" font-size="12" font-family="Avenir Next, sans-serif">16 feature maps</text>
+</svg>
+```
+</div>
+
+<div class="eq-box mc-eq-box">
+<span class="eq-label">Three tensors &amp; general multi-channel conv (stride 1, padding 1)</span>
+<div class="mc-tensors">$$X \in \mathbb{R}^{B \times C_{\text{in}} \times H \times W},\quad W \in \mathbb{R}^{C_{\text{out}} \times C_{\text{in}} \times k \times k},\quad Y \in \mathbb{R}^{B \times C_{\text{out}} \times H' \times W'}$$</div>
+<div class="mc-sum">$$Y_{b,m,h,w} = \sum_{c=1}^{C_{\text{in}}} \sum_{u,v=-1}^{1} W_{m,c,u,v}\, X_{b,c,h+u,w+v}$$</div>
+<div class="mc-count">$$N_{\text{weights}} = C_{\text{out}} \cdot C_{\text{in}} \cdot k^2 = 16 \cdot 2 \cdot 9 = 288$$</div>
+</div>
+</div>
+
+<div class="mc-bottom-pair">
+<div>
+<table class="mc-table">
+<thead><tr><th>U-Net Layer</th><th>C<sub>in</sub></th><th>C<sub>out</sub></th><th>Weight tensor</th><th>Weights</th></tr></thead>
+<tbody>
+<tr><td>Encoder 1 · Conv 1</td><td>2</td><td>16</td><td><code>(16, 2, 3, 3)</code></td><td>288</td></tr>
+<tr><td>Encoder 1 · Conv 2</td><td>16</td><td>16</td><td><code>(16, 16, 3, 3)</code></td><td>2,304</td></tr>
+<tr><td>Encoder 2 · Conv 1</td><td>16</td><td>32</td><td><code>(32, 16, 3, 3)</code></td><td>4,608</td></tr>
+<tr><td>Encoder 2 · Conv 2</td><td>32</td><td>32</td><td><code>(32, 32, 3, 3)</code></td><td>9,216</td></tr>
+<tr class="mc-ellipsis"><td colspan="5">⋮ &nbsp;Encoders 3 &amp; 4 repeat the same 2-conv pattern (32 → 64 → 128 ch)</td></tr>
+<tr><td>Bottleneck · Conv 1</td><td>128</td><td>256</td><td><code>(256, 128, 3, 3)</code></td><td>294,912</td></tr>
+<tr><td><b>Bottleneck · Conv 2</b></td><td>256</td><td>256</td><td><code>(256, 256, 3, 3)</code></td><td><b>589,824</b></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="mc-principles">
+<div>
+<h3>Spatial sharing</h3>
+<p>The same filter slides over every pixel <code>(h, w)</code> — so a rim detector works anywhere in the brain.</p>
+</div>
+<div>
+<h3>Batch sharing</h3>
+<p>The same filter bank applies in parallel to every MRI slice <code>b</code> in the minibatch.</p>
+</div>
+<div>
+<h3>Layer progression</h3>
+<p>Output channels <code>C_out</code> become <code>C_in</code> of the next layer, where a new filter bank builds deeper cues.</p>
+</div>
+</div>
+</div>
+
+::: {.choice}
+**Architectural principle (`unet.py`)** Trainable weight count depends *only* on channel counts `(C_in, C_out)` and kernel size `k` — never on image resolution `(H, W)` or batch size `B` (`bias=False` before `BatchNorm2d`).
+:::
+
+## BatchNorm2d: *learnable normalization layer* {#batchnorm data-chapter="II — Elementary mathematical operators" data-part="II" data-topic="03 / BatchNorm"}
+
+As weights shift during training, raw convolution channels drift widely in mean and spread. `BatchNorm2d` standardizes each channel, then applies learnable scale $\gamma_c$ and shift $\beta_c$.
+
+:::: {.pair-wide}
+<div>
+<div class="card specimen" style="margin-bottom:10px;">
+<img src="../../_figures/BRATS_263/batchnorm-shift.png" alt="Real activation spread across 8 channels before vs after BatchNorm2d on BRATS_263" style="width:100%;height:216px;object-fit:contain;">
+</div>
+
+<div class="eq-box">
+<span class="eq-label">Per-channel standardization + learnable affine restore</span>
+$$\hat{x}_c = \dfrac{x_c - \mu_c}{\sqrt{\sigma_c^2 + \varepsilon}}, \qquad y_c = \gamma_c\,\hat{x}_c + \beta_c$$
+</div>
+</div>
+
+<div class="detail">
+<h3>Train vs. Eval behavior</h3>
+<p><code>model.train()</code> computes $\mu_c, \sigma_c^2$ over the active minibatch $(B, H, W)$ and updates running averages.</p>
+<p style="margin-top:9px;"><code>model.eval()</code> locks those running statistics so any test patient yields <em>deterministic predictions</em> independent of batch size.</p>
+
+<h3>Why optimization speeds up</h3>
+<p>Equalizing activation scales smooths the loss surface, allowing <code>AdamW</code> to start safely at <code>lr = 0.001</code> without exploding or vanishing signals across deep blocks.</p>
+
+<h3>Parameter footprint</h3>
+<p>Only <b>$2C$</b> learnable scalars ($\gamma_c, \beta_c$) per layer — just 32 extra weights for 16 channels.</p>
+</div>
+::::
+
+::: {.choice}
+**Real evidence (`downs[0]`)** Raw `Conv2d` spreads vary 6× across channels 0–7 (e.g., ch 4 vs. ch 6); `BatchNorm2d` places every channel onto one *uniform operating scale* before `ReLU`.
+:::
+
+## Activation functions introduce *nonlinearity*: ReLU {#relu data-chapter="II — Elementary mathematical operators" data-part="II" data-topic="04 / Activation & ReLU"}
+
+Without a nonlinear activation, stacking linear convolutions collapses algebraically into one linear operator: $W_2(W_1 x) = (W_2 W_1) x$.
+
+<div class="relu-top-pair">
+<div class="eq-box relu-eq-card">
+<span class="eq-label">Rectified Linear Unit</span>
+<div class="relu-eq">$$\operatorname{ReLU}(z) = \max(0, z), \quad \dfrac{d}{dz}\operatorname{ReLU}(z) = \begin{cases} 1 & z > 0 \\ 0 & z < 0 \end{cases}$$</div>
+<div class="relu-svg-wrap">
+```{=html}
+<svg viewBox="0 0 360 156" style="width:100%;height:152px;display:block;" role="img" aria-label="ReLU function and derivative plot">
+  <line x1="28" y1="118" x2="338" y2="118" stroke="#444444" stroke-width="1.1"/>
+  <line x1="180" y1="12" x2="180" y2="144" stroke="#444444" stroke-width="1.1"/>
+  <text x="332" y="135" fill="#8c8c8c" font-size="11" font-family="PT Mono, monospace" text-anchor="end">pre-activation z</text>
+  <text x="188" y="22" fill="#8c8c8c" font-size="11" font-family="PT Mono, monospace">ReLU(z)</text>
+  <line x1="34" y1="118" x2="180" y2="118" stroke="#e05247" stroke-width="3"/>
+  <line x1="180" y1="118" x2="314" y2="18" stroke="#4d7cff" stroke-width="3"/>
+  <rect x="176" y="114" width="8" height="8" fill="#ffffff"/>
+  <text x="104" y="104" fill="#e05247" font-size="11.5" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">z &lt; 0 silenced (0)</text>
+  <text x="284" y="102" fill="#4d7cff" font-size="11.5" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">unit slope (clean grad)</text>
+</svg>
+```
+</div>
+</div>
+
+<div class="card specimen relu-plate">
+<div class="relu-plate-head">
+<h3>Encoder 1 · Channel #0 on <em>BRATS_263</em></h3>
+<span>Healthy cortex silenced</span>
+</div>
+<div class="relu-plate-img">
+<img src="../../_figures/BRATS_263/relu-before-after.png" alt="Encoder 1 channel 0 pre-ReLU with red negative healthy brain vs post-ReLU leaving only Klein Blue tumor">
+</div>
+</div>
+</div>
+
+<div class="relu-notes">
+<div>
+<h3>Why purely linear operators fail</h3>
+<p><code>Conv2d</code> and <code>BatchNorm2d</code> are both linear (affine), so stacking them adds zero expressive power. A single linear map can only compute weighted intensity sums — it cannot trace <em>curved tumor borders</em> or conditional rules (<em>bright FLAIR + dark core</em>).</p>
+</div>
+<div>
+<h3>Common alternatives</h3>
+<ul class="relu-alt-list">
+<li><b>Sigmoid / Tanh</b> — saturate at large $|z|$ (vanishing gradients).</li>
+<li><b>Leaky ReLU</b> — small negative slope avoids dead neurons.</li>
+<li><b>GELU / SiLU</b> — smooth gating common in modern networks.</li>
+</ul>
+</div>
+</div>
+
+::: {.choice}
+**Implementation (`unet.py`)** `nn.ReLU(inplace=True)` overwrites the pre-activation buffer in memory during forward execution without altering the mathematical mapping.
+:::
+
+## Max pooling: *expands receptive fields and lowers precision* {#cnn-pool data-chapter="II — Elementary mathematical operators" data-part="II" data-topic="05 / Pooling & receptive fields"}
+
+`MaxPool2d(2, 2)` halves the spatial grid by keeping each 2 × 2 maximum — doubling stride $j$ so deeper 3 × 3 filters span wider anatomy.
+
+<div class="pool-top-pair">
+<div class="card specimen pool-plate">
+```{=html}
+<svg width="564" height="202" viewBox="0 0 564 202" style="display:block;max-width:100%;height:auto;" role="img" aria-label="4x4 input divided into four 2x2 windows, pooled via max while caching argmax indices i*, and backward routing gradients delta1..delta4 only to the four winning positions while setting the other 12 cells to zero">
+  <defs>
+    <marker id="pl-fwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#d4d4d4"/></marker>
+    <marker id="pl-bwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#4d7cff"/></marker>
+  </defs>
+
+  <!-- Column headers -->
+  <text x="84" y="14" fill="#8c8c8c" font-size="10" font-family="PT Mono, monospace" text-anchor="middle" letter-spacing="0.9">FORWARD INPUT (4×4)</text>
+  <text x="278" y="14" fill="#ffffff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle" letter-spacing="0.9">POOLED (2×2)</text>
+  <text x="476" y="14" fill="#4d7cff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle" letter-spacing="0.9">BACKWARD ∂L/∂x (4×4)</text>
+
+  <!-- Left 4x4 Forward Input Grid (cells 36x36 at x=12..156, y=24..168) -->
+  <g font-family="PT Mono, monospace" font-size="12" text-anchor="middle">
+    <!-- Row 0 -->
+    <rect x="12" y="24" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="30" y="46" fill="#7c7c7c">1.2</text>
+    <rect x="48" y="24" width="36" height="36" fill="rgba(77,124,255,0.28)" stroke="#4d7cff" stroke-width="1.5"/>
+    <text x="66" y="46" fill="#ffffff" font-weight="600">4.8</text>
+    <rect x="84" y="24" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="102" y="46" fill="#7c7c7c">0.9</text>
+    <rect x="120" y="24" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="138" y="46" fill="#7c7c7c">1.7</text>
+
+    <!-- Row 1 -->
+    <rect x="12" y="60" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="30" y="82" fill="#7c7c7c">0.4</text>
+    <rect x="48" y="60" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="66" y="82" fill="#7c7c7c">2.1</text>
+    <rect x="84" y="60" width="36" height="36" fill="rgba(77,124,255,0.28)" stroke="#4d7cff" stroke-width="1.5"/>
+    <text x="102" y="82" fill="#ffffff" font-weight="600">3.5</text>
+    <rect x="120" y="60" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="138" y="82" fill="#7c7c7c">0.2</text>
+
+    <!-- Row 2 -->
+    <rect x="12" y="96" width="36" height="36" fill="rgba(77,124,255,0.28)" stroke="#4d7cff" stroke-width="1.5"/>
+    <text x="30" y="118" fill="#ffffff" font-weight="600">6.1</text>
+    <rect x="48" y="96" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="66" y="118" fill="#7c7c7c">2.4</text>
+    <rect x="84" y="96" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="102" y="118" fill="#7c7c7c">1.1</text>
+    <rect x="120" y="96" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="138" y="118" fill="#7c7c7c">2.9</text>
+
+    <!-- Row 3 -->
+    <rect x="12" y="132" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="30" y="154" fill="#7c7c7c">1.5</text>
+    <rect x="48" y="132" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="66" y="154" fill="#7c7c7c">0.8</text>
+    <rect x="84" y="132" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="102" y="154" fill="#7c7c7c">0.6</text>
+    <rect x="120" y="132" width="36" height="36" fill="rgba(77,124,255,0.28)" stroke="#4d7cff" stroke-width="1.5"/>
+    <text x="138" y="154" fill="#ffffff" font-weight="600">5.2</text>
+  </g>
+  <!-- 2x2 Quadrant dividers -->
+  <line x1="84" y1="24" x2="84" y2="168" stroke="#666666" stroke-width="1.4"/>
+  <line x1="12" y1="96" x2="156" y2="96" stroke="#666666" stroke-width="1.4"/>
+  <text x="84" y="187" fill="#8c8c8c" font-size="10.5" font-family="PT Mono, monospace" text-anchor="middle">four 2×2 windows</text>
+
+  <!-- Arrow 1: Forward max + cache argmax -->
+  <line x1="164" y1="96" x2="216" y2="96" stroke="#d4d4d4" stroke-width="1.5" marker-end="url(#pl-fwd)"/>
+  <text x="190" y="86" fill="#ffffff" font-size="11" font-family="PT Mono, monospace" text-anchor="middle">max</text>
+  <text x="190" y="113" fill="#4d7cff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">save i*</text>
+
+  <!-- Center 2x2 Pooled Output + Incoming Grad (52x52 cells at x=226..330, y=44..148) -->
+  <g stroke="#555555" stroke-width="1.1">
+    <rect x="226" y="44" width="52" height="52" fill="#111111"/>
+    <rect x="278" y="44" width="52" height="52" fill="#111111"/>
+    <rect x="226" y="96" width="52" height="52" fill="#111111"/>
+    <rect x="278" y="96" width="52" height="52" fill="#111111"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="252" y="67" fill="#ffffff" font-size="12.5" font-family="PT Mono, monospace" font-weight="600">4.8</text>
+    <text x="252" y="86" fill="#4d7cff" font-size="12" font-family="Charter, Georgia, serif" font-style="italic">δ₁</text>
+    <text x="304" y="67" fill="#ffffff" font-size="12.5" font-family="PT Mono, monospace" font-weight="600">3.5</text>
+    <text x="304" y="86" fill="#4d7cff" font-size="12" font-family="Charter, Georgia, serif" font-style="italic">δ₂</text>
+    <text x="252" y="119" fill="#ffffff" font-size="12.5" font-family="PT Mono, monospace" font-weight="600">6.1</text>
+    <text x="252" y="138" fill="#4d7cff" font-size="12" font-family="Charter, Georgia, serif" font-style="italic">δ₃</text>
+    <text x="304" y="119" fill="#ffffff" font-size="12.5" font-family="PT Mono, monospace" font-weight="600">5.2</text>
+    <text x="304" y="138" fill="#4d7cff" font-size="12" font-family="Charter, Georgia, serif" font-style="italic">δ₄</text>
+  </g>
+  <text x="278" y="187" fill="#8c8c8c" font-size="10.5" font-family="PT Mono, monospace" text-anchor="middle">output + grad δ</text>
+
+  <!-- Arrow 2: Backward routing via cached i* -->
+  <line x1="338" y1="96" x2="394" y2="96" stroke="#4d7cff" stroke-width="1.6" marker-end="url(#pl-bwd)"/>
+  <text x="366" y="86" fill="#4d7cff" font-size="11" font-family="PT Mono, monospace" text-anchor="middle">route</text>
+  <text x="366" y="113" fill="#4d7cff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">via i*</text>
+
+  <!-- Right 4x4 Backward Gradient Map (cells 36x36 at x=404..548, y=24..168) -->
+  <g text-anchor="middle">
+    <!-- Row 0 -->
+    <rect x="404" y="24" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="422" y="46" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+    <rect x="440" y="24" width="36" height="36" fill="rgba(77,124,255,0.28)" stroke="#4d7cff" stroke-width="1.5"/>
+    <text x="458" y="47" fill="#ffffff" font-size="13.5" font-family="Charter, Georgia, serif" font-style="italic" font-weight="600">δ₁</text>
+    <rect x="476" y="24" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="494" y="46" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+    <rect x="512" y="24" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="530" y="46" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+
+    <!-- Row 1 -->
+    <rect x="404" y="60" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="422" y="82" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+    <rect x="440" y="60" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="458" y="82" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+    <rect x="476" y="60" width="36" height="36" fill="rgba(77,124,255,0.28)" stroke="#4d7cff" stroke-width="1.5"/>
+    <text x="494" y="83" fill="#ffffff" font-size="13.5" font-family="Charter, Georgia, serif" font-style="italic" font-weight="600">δ₂</text>
+    <rect x="512" y="60" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="530" y="82" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+
+    <!-- Row 2 -->
+    <rect x="404" y="96" width="36" height="36" fill="rgba(77,124,255,0.28)" stroke="#4d7cff" stroke-width="1.5"/>
+    <text x="422" y="119" fill="#ffffff" font-size="13.5" font-family="Charter, Georgia, serif" font-style="italic" font-weight="600">δ₃</text>
+    <rect x="440" y="96" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="458" y="118" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+    <rect x="476" y="96" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="494" y="118" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+    <rect x="512" y="96" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="530" y="118" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+
+    <!-- Row 3 -->
+    <rect x="404" y="132" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="422" y="154" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+    <rect x="440" y="132" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="458" y="154" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+    <rect x="476" y="132" width="36" height="36" fill="#111111" stroke="#2d2d2d" stroke-width="1"/>
+    <text x="494" y="154" fill="#555555" font-size="12" font-family="PT Mono, monospace">0</text>
+    <rect x="512" y="132" width="36" height="36" fill="rgba(77,124,255,0.28)" stroke="#4d7cff" stroke-width="1.5"/>
+    <text x="530" y="155" fill="#ffffff" font-size="13.5" font-family="Charter, Georgia, serif" font-style="italic" font-weight="600">δ₄</text>
+  </g>
+  <line x1="476" y1="24" x2="476" y2="168" stroke="#666666" stroke-width="1.4"/>
+  <line x1="404" y1="96" x2="548" y2="96" stroke="#666666" stroke-width="1.4"/>
+  <text x="476" y="187" fill="#4d7cff" font-size="10.5" font-family="PT Mono, monospace" text-anchor="middle">4 winners updated · 12 get 0</text>
+</svg>
+```
+</div>
+
+<div class="eq-box pool-rf-card">
+<span class="eq-label">Why pooling expands RF · recursion (<span style="text-transform:none;">r₀ = 1, j₀ = 1</span>)</span>
+```{=html}
+<svg viewBox="0 0 524 114" style="width:100%;height:110px;display:block;" role="img" aria-label="1D schematic showing a 3-wide filter on a 2x pooled map spanning 6 input pixels instead of 3 because pooling doubles the effective stride j">
+  <!-- Labels on left -->
+  <text x="4" y="23" fill="#4d7cff" font-size="10.5" font-family="PT Mono, monospace">Next 3×3 conv</text>
+  <text x="4" y="60" fill="#d4d4d4" font-size="10.5" font-family="PT Mono, monospace">Pooled (j = 2)</text>
+  <text x="4" y="99" fill="#8c8c8c" font-size="10.5" font-family="PT Mono, monospace">Input (j = 1)</text>
+
+  <!-- Connections: Conv (1 neuron) -> 3 Pooled cells -->
+  <line x1="258" y1="27" x2="186" y2="47" stroke="#4d7cff" stroke-width="1.4"/>
+  <line x1="258" y1="27" x2="258" y2="47" stroke="#4d7cff" stroke-width="1.4"/>
+  <line x1="258" y1="27" x2="330" y2="47" stroke="#4d7cff" stroke-width="1.4"/>
+
+  <!-- Connections: 3 Pooled cells -> 6 Input cells (three 2x1 pools) -->
+  <line x1="186" y1="65" x2="168" y2="85" stroke="#666666" stroke-width="1.2"/>
+  <line x1="186" y1="65" x2="204" y2="85" stroke="#666666" stroke-width="1.2"/>
+  <line x1="258" y1="65" x2="240" y2="85" stroke="#666666" stroke-width="1.2"/>
+  <line x1="258" y1="65" x2="276" y2="85" stroke="#666666" stroke-width="1.2"/>
+  <line x1="330" y1="65" x2="312" y2="85" stroke="#666666" stroke-width="1.2"/>
+  <line x1="330" y1="65" x2="348" y2="85" stroke="#666666" stroke-width="1.2"/>
+
+  <!-- Top neuron (next conv) -->
+  <rect x="245" y="9" width="26" height="18" fill="rgba(77,124,255,0.3)" stroke="#4d7cff" stroke-width="1.6"/>
+
+  <!-- Middle row: 3 pooled cells spaced at 72px (stride j = 2) -->
+  <rect x="173" y="47" width="26" height="18" fill="#181818" stroke="#ffffff" stroke-width="1.2"/>
+  <rect x="245" y="47" width="26" height="18" fill="#181818" stroke="#ffffff" stroke-width="1.2"/>
+  <rect x="317" y="47" width="26" height="18" fill="#181818" stroke="#ffffff" stroke-width="1.2"/>
+
+  <!-- Bottom row: 6 contiguous input cells (36px each, x=150..366) -->
+  <g fill="rgba(77,124,255,0.16)" stroke="#4d7cff" stroke-width="1.2">
+    <rect x="150" y="85" width="36" height="18"/>
+    <rect x="186" y="85" width="36" height="18"/>
+    <rect x="222" y="85" width="36" height="18"/>
+    <rect x="258" y="85" width="36" height="18"/>
+    <rect x="294" y="85" width="36" height="18"/>
+    <rect x="330" y="85" width="36" height="18"/>
+  </g>
+  <!-- Pair dividers highlighting 2-px pool groups -->
+  <line x1="222" y1="83" x2="222" y2="105" stroke="#ffffff" stroke-width="1.1" stroke-dasharray="2,2"/>
+  <line x1="294" y1="83" x2="294" y2="105" stroke="#ffffff" stroke-width="1.1" stroke-dasharray="2,2"/>
+
+  <!-- Right callout -->
+  <text x="386" y="44" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="500">Same 3-wide filter</text>
+  <text x="386" y="63" fill="#4d7cff" font-size="12.5" font-family="Charter, Georgia, serif" font-style="italic">spans 6 input px</text>
+  <text x="386" y="80" fill="#8c8c8c" font-size="10.5" font-family="PT Mono, monospace">(2× wider than j=1)</text>
+</svg>
+```
+<div class="pool-rf-eq">$$r_l = r_{l-1} + (k_l - 1)\,j_{l-1}, \qquad j_l = j_{l-1}\,s_l$$</div>
+<div class="pool-rf-key"><span>3×3 conv: k = 3, s = 1 (+2j)</span><span>MaxPool: k = 2, s = 2 (+j, 2×j)</span></div>
+</div>
+</div>
+
+<div class="pool-bottom-pair">
+<div class="pool-notes">
+<div>
+<h3>Backprop &amp; the lost-index problem</h3>
+<p><code>MaxPool2d</code> has <b>0 learnable weights</b>, yet the pooled output (<code>4.8</code>) alone hides which of the 4 cells won. PyTorch must therefore cache each window's <code>argmax</code> index $i^*$ during forward so <code>loss.backward()</code> updates <em>only</em> the max position — the other 3 cells receive <code>0</code>.</p>
+</div>
+<div>
+<h3>Why compression expands the receptive field</h3>
+<p>Halving the map looks like compression, and <code>MaxPool2d</code> adds only $+j$ directly ($5 \to 6$). Crucially, it doubles effective stride $j_l = 2\,j_{l-1}$: adjacent cells stand <em>2× farther apart</em> on the MRI, so every next <code>DoubleConv</code> jumps by $+4j$ (<span style="white-space:nowrap;">$+4 \to +64\text{ px}$</span>).</p>
+</div>
+</div>
+
+<div>
+<table class="rf-table">
+<thead><tr><th>Operation</th><th>Grid</th><th class="rf-sym">j</th><th class="rf-sym">Δr</th><th class="rf-sym">r</th></tr></thead>
+<tbody>
+<tr><td>Enc 1 (2× conv)</td><td>128²</td><td>1</td><td>+4</td><td>5²</td></tr>
+<tr class="rf-pool"><td>Pool 1 (2×2)</td><td>64²</td><td>2</td><td>+1</td><td>6²</td></tr>
+<tr><td>Enc 2</td><td>64²</td><td>2</td><td>+8</td><td>14²</td></tr>
+<tr class="rf-pool"><td>Pool 2</td><td>32²</td><td>4</td><td>+2</td><td>16²</td></tr>
+<tr><td>Enc 3</td><td>32²</td><td>4</td><td>+16</td><td>32²</td></tr>
+<tr class="rf-pool"><td>Pool 3</td><td>16²</td><td>8</td><td>+4</td><td>36²</td></tr>
+<tr><td>Enc 4</td><td>16²</td><td>8</td><td>+32</td><td>68²</td></tr>
+<tr class="rf-pool"><td>Pool 4</td><td>8²</td><td>16</td><td>+8</td><td>76²</td></tr>
+<tr class="row-hi"><td><b>Bottleneck</b></td><td><b>8²</b></td><td><b>16</b></td><td><b>+64</b></td><td><b>140²</b></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+::: {.choice}
+**The dilemma that invents U-Net** At the `8 × 8` bottleneck, one neuron sees the *entire brain* (`140 × 140` RF) — ideal for knowing *what* is tumor, unable to trace a 1-pixel border. Next: upsampling &amp; concatenation!
+:::
+
+## Transposed conv &amp; *concatenation* {#upconv data-chapter="II — Elementary mathematical operators" data-part="II" data-topic="06 / UpConv & concat"}
+
+Where `MaxPool2d` halves $(H, W)$, `ConvTranspose2d(2, 2)` learns 2× upsampling — and `torch.cat(dim=1)` appends matching skip channels.
+
+<div class="up-top-pair">
+<div class="card specimen up-plate">
+```{=html}
+<svg width="564" height="202" viewBox="0 0 564 202" style="display:block;max-width:100%;height:auto;" role="img" aria-label="2x2 coarse input multiplied by a learned 2x2 transposed convolution kernel with stride 2 stamps four edge-to-edge 2x2 tiles onto a 4x4 upsampled output grid">
+  <defs>
+    <marker id="up-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#4d7cff"/></marker>
+  </defs>
+
+  <text x="58" y="14" fill="#8c8c8c" font-size="9.8" font-family="PT Mono, monospace" text-anchor="middle" letter-spacing="0.8">INPUT (2×2)</text>
+  <text x="190" y="14" fill="#8c8c8c" font-size="9.8" font-family="PT Mono, monospace" text-anchor="middle" letter-spacing="0.8">KERNEL W (2×2)</text>
+  <text x="424" y="14" fill="#4d7cff" font-size="9.8" font-family="PT Mono, monospace" text-anchor="middle" letter-spacing="0.8">UPSAMPLED OUTPUT (4×4)</text>
+
+  <!-- Coarse 2x2 input (cells 42x42 at x=16..100, y=54..138) -->
+  <g font-family="PT Mono, monospace" font-size="14" text-anchor="middle">
+    <rect x="16" y="54" width="42" height="42" fill="rgba(77,124,255,0.26)" stroke="#4d7cff" stroke-width="1.5"/>
+    <text x="37" y="80" fill="#ffffff" font-weight="600">a</text>
+    <rect x="58" y="54" width="42" height="42" fill="#141414" stroke="#666666" stroke-width="1.2"/>
+    <text x="79" y="80" fill="#d4d4d4">b</text>
+    <rect x="16" y="96" width="42" height="42" fill="#141414" stroke="#666666" stroke-width="1.2"/>
+    <text x="37" y="122" fill="#d4d4d4">c</text>
+    <rect x="58" y="96" width="42" height="42" fill="rgba(77,124,255,0.26)" stroke="#4d7cff" stroke-width="1.5"/>
+    <text x="79" y="122" fill="#ffffff" font-weight="600">d</text>
+  </g>
+  <text x="58" y="187" fill="#8c8c8c" font-size="10.2" font-family="PT Mono, monospace" text-anchor="middle">2C · H × W</text>
+
+  <!-- Operator symbol -->
+  <text x="127" y="102" fill="#8c8c8c" font-size="20" text-anchor="middle">⊗</text>
+
+  <!-- Learned 2x2 kernel W (cells 36x36 at x=154..226, y=60..132) -->
+  <g font-family="PT Mono, monospace" font-size="12" text-anchor="middle">
+    <rect x="154" y="60" width="36" height="36" fill="#111111" stroke="#4d4d4d" stroke-width="1.1"/>
+    <text x="172" y="82" fill="#ffffff">w₁</text>
+    <rect x="190" y="60" width="36" height="36" fill="#111111" stroke="#4d4d4d" stroke-width="1.1"/>
+    <text x="208" y="82" fill="#ffffff">w₂</text>
+    <rect x="154" y="96" width="36" height="36" fill="#111111" stroke="#4d4d4d" stroke-width="1.1"/>
+    <text x="172" y="118" fill="#ffffff">w₃</text>
+    <rect x="190" y="96" width="36" height="36" fill="#111111" stroke="#4d4d4d" stroke-width="1.1"/>
+    <text x="208" y="118" fill="#ffffff">w₄</text>
+  </g>
+  <text x="190" y="187" fill="#8c8c8c" font-size="10.2" font-family="PT Mono, monospace" text-anchor="middle">learned 2×2</text>
+
+  <!-- Arrow stride = 2 -->
+  <line x1="238" y1="96" x2="294" y2="96" stroke="#4d7cff" stroke-width="1.6" marker-end="url(#up-arr)"/>
+  <text x="266" y="86" fill="#4d7cff" font-size="10.5" font-family="PT Mono, monospace" text-anchor="middle">stride 2</text>
+
+  <!-- Upsampled 4x4 output (cells 58x36 at x=306..542, y=24..168) -->
+  <g font-family="PT Mono, monospace" font-size="11.5" text-anchor="middle">
+    <!-- Quadrant a (top-left) -->
+    <rect x="306" y="24" width="58" height="35" fill="rgba(77,124,255,0.24)" stroke="#4d7cff" stroke-width="1.2"/>
+    <text x="335" y="46" fill="#ffffff">a·w₁</text>
+    <rect x="364" y="24" width="58" height="35" fill="rgba(77,124,255,0.24)" stroke="#4d7cff" stroke-width="1.2"/>
+    <text x="393" y="46" fill="#ffffff">a·w₂</text>
+    <rect x="306" y="59" width="58" height="35" fill="rgba(77,124,255,0.24)" stroke="#4d7cff" stroke-width="1.2"/>
+    <text x="335" y="81" fill="#ffffff">a·w₃</text>
+    <rect x="364" y="59" width="58" height="35" fill="rgba(77,124,255,0.24)" stroke="#4d7cff" stroke-width="1.2"/>
+    <text x="393" y="81" fill="#ffffff">a·w₄</text>
+
+    <!-- Quadrant b (top-right) -->
+    <rect x="426" y="24" width="58" height="35" fill="#141414" stroke="#555555" stroke-width="1.1"/>
+    <text x="455" y="46" fill="#d4d4d4">b·w₁</text>
+    <rect x="484" y="24" width="58" height="35" fill="#141414" stroke="#555555" stroke-width="1.1"/>
+    <text x="513" y="46" fill="#d4d4d4">b·w₂</text>
+    <rect x="426" y="59" width="58" height="35" fill="#141414" stroke="#555555" stroke-width="1.1"/>
+    <text x="455" y="81" fill="#d4d4d4">b·w₃</text>
+    <rect x="484" y="59" width="58" height="35" fill="#141414" stroke="#555555" stroke-width="1.1"/>
+    <text x="513" y="81" fill="#d4d4d4">b·w₄</text>
+
+    <!-- Quadrant c (bottom-left) -->
+    <rect x="306" y="98" width="58" height="35" fill="#141414" stroke="#555555" stroke-width="1.1"/>
+    <text x="335" y="120" fill="#d4d4d4">c·w₁</text>
+    <rect x="364" y="98" width="58" height="35" fill="#141414" stroke="#555555" stroke-width="1.1"/>
+    <text x="393" y="120" fill="#d4d4d4">c·w₂</text>
+    <rect x="306" y="133" width="58" height="35" fill="#141414" stroke="#555555" stroke-width="1.1"/>
+    <text x="335" y="155" fill="#d4d4d4">c·w₃</text>
+    <rect x="364" y="133" width="58" height="35" fill="#141414" stroke="#555555" stroke-width="1.1"/>
+    <text x="393" y="155" fill="#d4d4d4">c·w₄</text>
+
+    <!-- Quadrant d (bottom-right) -->
+    <rect x="426" y="98" width="58" height="35" fill="rgba(77,124,255,0.24)" stroke="#4d7cff" stroke-width="1.2"/>
+    <text x="455" y="120" fill="#ffffff">d·w₁</text>
+    <rect x="484" y="98" width="58" height="35" fill="rgba(77,124,255,0.24)" stroke="#4d7cff" stroke-width="1.2"/>
+    <text x="513" y="120" fill="#ffffff">d·w₂</text>
+    <rect x="426" y="133" width="58" height="35" fill="rgba(77,124,255,0.24)" stroke="#4d7cff" stroke-width="1.2"/>
+    <text x="455" y="155" fill="#ffffff">d·w₃</text>
+    <rect x="484" y="133" width="58" height="35" fill="rgba(77,124,255,0.24)" stroke="#4d7cff" stroke-width="1.2"/>
+    <text x="513" y="155" fill="#ffffff">d·w₄</text>
+  </g>
+  <text x="424" y="187" fill="#4d7cff" font-size="10.2" font-family="PT Mono, monospace" text-anchor="middle">C · 2H × 2W (k = s = 2: edge-to-edge tiles)</text>
+</svg>
+```
+</div>
+
+<div class="eq-box up-cat-card">
+<span class="eq-label">Channel concatenation · <span style="text-transform:none;">torch.cat((skip, x), dim=1)</span></span>
+```{=html}
+<svg viewBox="0 0 524 134" style="width:100%;height:130px;display:block;" role="img" aria-label="Channel concatenation stacks C skip channels and C upsampled channels of identical 2H by 2W resolution along the channel axis into a 2C by 2H by 2W tensor">
+  <defs>
+    <marker id="cat-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#ffffff"/></marker>
+    <marker id="cat-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#39b89b"/></marker>
+  </defs>
+
+  <!-- Upper source: Encoder skip (Teal, C x 2H x 2W) -->
+  <g stroke="#39b89b" stroke-width="1.2">
+    <rect x="26" y="10" width="44" height="44" fill="#123630"/>
+    <rect x="20" y="14" width="44" height="44" fill="#17473f"/>
+    <rect x="14" y="18" width="44" height="44" fill="#1e5e53"/>
+  </g>
+  <text x="82" y="34" fill="#39b89b" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600">Encoder skip</text>
+  <text x="82" y="51" fill="#8c8c8c" font-size="10.5" font-family="PT Mono, monospace">C × 2H × 2W (“where”)</text>
+
+  <!-- Lower source: UpConv output (Klein Blue, C x 2H x 2W) -->
+  <g stroke="#5e8aff" stroke-width="1.2">
+    <rect x="26" y="72" width="44" height="44" fill="#162645"/>
+    <rect x="20" y="76" width="44" height="44" fill="#1d335c"/>
+    <rect x="14" y="80" width="44" height="44" fill="#24427a"/>
+  </g>
+  <text x="82" y="96" fill="#4d7cff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600">UpConv output</text>
+  <text x="82" y="113" fill="#8c8c8c" font-size="10.5" font-family="PT Mono, monospace">C × 2H × 2W (“what”)</text>
+
+  <!-- Converging arrows -->
+  <path d="M 226 42 C 254 42, 260 62, 286 64" fill="none" stroke="#39b89b" stroke-width="1.4" marker-end="url(#cat-teal)"/>
+  <path d="M 226 104 C 254 104, 260 76, 286 74" fill="none" stroke="#4d7cff" stroke-width="1.4" marker-end="url(#cat-arr)"/>
+  <text x="256" y="124" fill="#8c8c8c" font-size="9.8" font-family="PT Mono, monospace" text-anchor="middle">dim=1 · 0 params</text>
+
+  <!-- Combined 2C stack (Teal back + Klein Blue front) -->
+  <g stroke="#39b89b" stroke-width="1.25">
+    <rect x="336" y="20" width="60" height="60" fill="#123630"/>
+    <rect x="329" y="25" width="60" height="60" fill="#17473f"/>
+    <rect x="322" y="30" width="60" height="60" fill="#1e5e53"/>
+  </g>
+  <g stroke="#5e8aff" stroke-width="1.25">
+    <rect x="312" y="37" width="60" height="60" fill="#162645"/>
+    <rect x="305" y="42" width="60" height="60" fill="#1d335c"/>
+    <rect x="298" y="47" width="60" height="60" fill="#24427a"/>
+  </g>
+
+  <!-- Right summary -->
+  <text x="412" y="48" fill="#ffffff" font-size="13" font-family="PT Mono, monospace" font-weight="600">2C × 2H × 2W</text>
+  <text x="412" y="67" fill="#39b89b" font-size="10.5" font-family="PT Mono, monospace">[0..C−1] skip</text>
+  <text x="412" y="83" fill="#4d7cff" font-size="10.5" font-family="PT Mono, monospace">[C..2C−1] upconv</text>
+  <text x="412" y="103" fill="#8c8c8c" font-size="11" font-family="Charter, Georgia, serif" font-style="italic">→ next Conv fuses 2C→C</text>
+</svg>
+```
+<div class="up-cat-key"><div>UpConv: $(2C, H, W) \to (C, 2H, 2W)$</div><div>Cat: $(C, 2H, 2W) \oplus (C, 2H, 2W) \to (2C, 2H, 2W)$</div></div>
+</div>
+</div>
+
+<div class="up-notes-3">
+<div>
+<h3>Why “transposed” convolution?</h3>
+<p>A strided conv maps fine → coarse via sparse matrix $M$; its transpose $M^\top$ reverses the geometry by stamping each coarse scalar onto a learned <em>2 × 2 output tile</em> (<code>k = s = 2</code> avoids checkerboard overlap).</p>
+</div>
+<div>
+<h3>What UpConv + concat achieves</h3>
+<p>Upsampling restores grid <em>size</em> (<code>8² → 16²</code>), not borders lost to pooling. Appending the encoder skip (<code>dim=1</code>, <b>0 weights</b>) unites deep <em>“what”</em> (tumor context) with shallow <em>“where”</em> (sharp edges) for the next <code>DoubleConv</code>.</p>
+</div>
+<div>
+<h3>Backprop through <code>torch.cat</code></h3>
+<p>In reverse, autograd simply <em>slices</em> the <code>2C</code>-channel gradient back into <code>∂L/∂skip</code> and <code>∂L/∂x</code> — opening a direct, unpooled gradient highway straight into early encoder layers.</p>
+</div>
+</div>
+
+::: {.choice}
+**Operators complete → Chapter III** Every atomic operation in `unet.py` (`Conv2d`, `BatchNorm2d`, `ReLU`, `MaxPool2d`, `ConvTranspose2d`, `torch.cat`) is now defined — next, we assemble them into the complete U-Net.
+:::

@@ -1,5 +1,6 @@
 # Local MRI data, downloaded scans & preprocessing caches
 /data/
+_datasets/
 Task01_BrainTumour/
 .cache_*/
 *.nii
@@ -9,7 +10,12 @@ Task01_BrainTumour/
 
 # Training outputs & model checkpoints
 /checkpoints/
+# Track only the 15 curated JSON records from the five reported runs.
 /runs/
+/_runs/
+/_exports/
+/_nnunet_benchmark/colab_upload/
+/_nnunet_benchmark/results/
 *.pt
 *.pth
 
@@ -19,6 +25,9 @@ venv/
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
+
+# Local literature search notification
+/.licenses/literature_search_openalex_LICENSE.txt
 
 # macOS folder metadata
 .DS_Store

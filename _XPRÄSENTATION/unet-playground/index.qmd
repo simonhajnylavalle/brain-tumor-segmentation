@@ -1,0 +1,107 @@
+---
+pagetitle: "Compact U-Net for Brain Tumor Segmentation"
+---
+
+## {#opening .cover data-background-color="#ffffff"}
+
+<div class="cover-grid">
+<div class="cover-copy">
+<div class="cover-eyebrow">BME 338 &nbsp;—&nbsp; Introduction to Deep Learning in Biomedicine</div>
+
+<div>
+<h2>Compact U-Net for<br>Brain Tumor Segmentation</h2>
+<div class="cover-sub">RQ1: Does FLAIR + T1gd outperform single-modality MRI?<br>RQ2: Do Soft Dice &amp; hybrid losses beat pixelwise BCE?</div>
+</div>
+
+<div>
+<div class="cover-stats">
+<div class="cover-stat"><strong>150</strong><span>BraTS patients</span></div>
+<div class="cover-stat"><strong>1.94M</strong><span>Parameters</span></div>
+<div class="cover-stat"><strong>5</strong><span>Ablation runs</span></div>
+<div class="cover-stat"><strong>0.839</strong><span>Peak 3D Dice</span></div>
+</div>
+
+<div class="cover-hint">
+<span><kbd>→</kbd> Advance</span>
+<span><kbd>M</kbd> Index</span>
+<span><kbd>O</kbd> Grid</span>
+</div>
+</div>
+</div>
+
+<div class="cover-visual">
+<img src="../../_figures/cover-hero.png" alt="BRATS_263 FLAIR axial slice 54 with expert multi-class tumor overlay and Klein Blue whole-tumor contour.">
+```{=html}
+<div class="cover-legend">
+  <span><b>BRATS_263</b> &nbsp;·&nbsp; FLAIR z = 54</span>
+  <span class="sw-group">
+    <span><i class="ed"></i>Edema</span>
+    <span><i class="ne"></i>Non-enh</span>
+    <span><i class="en"></i>Enhancing</span>
+  </span>
+</div>
+```
+</div>
+</div>
+
+## {#opening-3d .cover data-background-color="#ffffff"}
+
+<div class="cover-grid">
+<div class="cover-copy">
+<div class="cover-eyebrow">BME 338 &nbsp;—&nbsp; Introduction to Deep Learning in Biomedicine</div>
+
+<div>
+<h2>Compact U-Net for<br>Brain Tumor Segmentation</h2>
+<div class="cover-sub">RQ1: Does FLAIR + T1gd outperform single-modality MRI?<br>RQ2: Do Soft Dice &amp; hybrid losses beat pixelwise BCE?</div>
+</div>
+
+<div>
+<div class="cover-stats">
+<div class="cover-stat"><strong>150</strong><span>BraTS patients</span></div>
+<div class="cover-stat"><strong>1.94M</strong><span>Parameters</span></div>
+<div class="cover-stat"><strong>5</strong><span>Ablation runs</span></div>
+<div class="cover-stat"><strong>0.839</strong><span>Peak 3D Dice</span></div>
+</div>
+
+<div class="cover-hint">
+<span><kbd>→</kbd> Advance</span>
+<span><kbd>M</kbd> Index</span>
+<span><kbd>O</kbd> Grid</span>
+</div>
+</div>
+</div>
+
+<div class="cover-visual cover-brain" id="cover-brain">
+```{=html}
+<div id="cover-stage">
+  <canvas id="cover-canvas" role="img" aria-label="Rotating reconstruction of BRATS_263 with the expert labels, U-Net prediction and axial FLAIR slice"></canvas>
+</div>
+<label class="cover-slice" for="cover-z">
+  <span>Axial slice</span>
+  <input id="cover-z" type="range" min="30" max="124" step="1" value="54" aria-label="Axial FLAIR slice">
+  <output id="cover-z-value" for="cover-z">z = 54</output>
+</label>
+<div class="cover-legend">
+  <span><b>BRATS_263</b> &nbsp;·&nbsp; FLAIR</span>
+  <span class="sw-group">
+    <span><i style="background:#26c6a0"></i>Edema</span>
+    <span><i style="background:#f0b429"></i>Non-enh</span>
+    <span><i style="background:#e8534a"></i>Enhancing</span>
+    <span><i style="background:#c875ff"></i>U-Net</span>
+  </span>
+</div>
+```
+</div>
+</div>
+
+{{< include chapters/_map.qmd >}}
+
+{{< include chapters/_01-data.qmd >}}
+
+{{< include chapters/_02-operators.qmd >}}
+
+{{< include chapters/_03-architecture.qmd >}}
+
+{{< include chapters/_04-learning.qmd >}}
+
+{{< include chapters/_05-evaluation.qmd >}}

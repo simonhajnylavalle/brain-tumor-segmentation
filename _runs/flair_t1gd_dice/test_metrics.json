@@ -1,0 +1,430 @@
+{
+  "loss": 0.32201,
+  "dice_mean": 0.83919,
+  "dice_std": 0.07941,
+  "iou_mean": 0.73052,
+  "iou_std": 0.11121,
+  "precision_mean": 0.86748,
+  "precision_std": 0.10606,
+  "recall_mean": 0.83189,
+  "recall_std": 0.11111,
+  "small_tumor_dice": 0.79688,
+  "large_tumor_dice": 0.88503,
+  "median_tumor_voxels": 19109.0,
+  "subregion_recall_mean": {
+    "edema": 0.78691,
+    "non_enhancing": 0.88134,
+    "enhancing": 0.94226
+  },
+  "worst_3": [
+    {
+      "case_id": "BRATS_321",
+      "tumor_voxels": 19109,
+      "dice": 0.60396,
+      "iou": 0.43263,
+      "precision": 0.43341,
+      "recall": 0.99587,
+      "subregion_recall": {
+        "edema": 0.9933181087710395,
+        "non_enhancing": 1.0,
+        "enhancing": 1.0
+      }
+    },
+    {
+      "case_id": "BRATS_438",
+      "tumor_voxels": 5419,
+      "dice": 0.72563,
+      "iou": 0.56941,
+      "precision": 0.97152,
+      "recall": 0.57907,
+      "subregion_recall": {
+        "edema": 0.2543859649122807,
+        "non_enhancing": 0.950354609929078,
+        "enhancing": 0.9079464988198269
+      }
+    },
+    {
+      "case_id": "BRATS_189",
+      "tumor_voxels": 10159,
+      "dice": 0.73651,
+      "iou": 0.58292,
+      "precision": 0.6988,
+      "recall": 0.77852,
+      "subregion_recall": {
+        "edema": 0.8111097751593123,
+        "non_enhancing": 0.6126596980255516,
+        "enhancing": 0.9
+      }
+    }
+  ],
+  "best_3": [
+    {
+      "case_id": "BRATS_263",
+      "tumor_voxels": 47029,
+      "dice": 0.93685,
+      "iou": 0.8812,
+      "precision": 0.93554,
+      "recall": 0.93817,
+      "subregion_recall": {
+        "edema": 0.9204021784666946,
+        "non_enhancing": 0.9608433734939759,
+        "enhancing": 0.9885336701972598
+      }
+    },
+    {
+      "case_id": "BRATS_411",
+      "tumor_voxels": 53280,
+      "dice": 0.92419,
+      "iou": 0.85907,
+      "precision": 0.90746,
+      "recall": 0.94155,
+      "subregion_recall": {
+        "edema": 0.8942018502303271,
+        "non_enhancing": 0.9993269015032533,
+        "enhancing": 0.9852810782053556
+      }
+    },
+    {
+      "case_id": "BRATS_067",
+      "tumor_voxels": 15691,
+      "dice": 0.91546,
+      "iou": 0.84411,
+      "precision": 0.91543,
+      "recall": 0.91549,
+      "subregion_recall": {
+        "edema": 0.8988063149788217,
+        "non_enhancing": 0.9911894273127754,
+        "enhancing": 1.0
+      }
+    }
+  ],
+  "per_patient": [
+    {
+      "case_id": "BRATS_003",
+      "tumor_voxels": 47546,
+      "dice": 0.89547,
+      "iou": 0.81073,
+      "precision": 0.85987,
+      "recall": 0.93415,
+      "subregion_recall": {
+        "edema": 0.9237425097590691,
+        "non_enhancing": 0.985172981878089,
+        "enhancing": 0.9924750531653852
+      }
+    },
+    {
+      "case_id": "BRATS_018",
+      "tumor_voxels": 39550,
+      "dice": 0.82242,
+      "iou": 0.6984,
+      "precision": 0.89842,
+      "recall": 0.75828,
+      "subregion_recall": {
+        "edema": 0.8292112299465241,
+        "non_enhancing": 0.6906216587750115,
+        "enhancing": 0.6494920174165457
+      }
+    },
+    {
+      "case_id": "BRATS_067",
+      "tumor_voxels": 15691,
+      "dice": 0.91546,
+      "iou": 0.84411,
+      "precision": 0.91543,
+      "recall": 0.91549,
+      "subregion_recall": {
+        "edema": 0.8988063149788217,
+        "non_enhancing": 0.9911894273127754,
+        "enhancing": 1.0
+      }
+    },
+    {
+      "case_id": "BRATS_077",
+      "tumor_voxels": 9155,
+      "dice": 0.75918,
+      "iou": 0.61183,
+      "precision": 0.88004,
+      "recall": 0.6675,
+      "subregion_recall": {
+        "edema": 0.6772818752219723,
+        "non_enhancing": 0.4950980392156863,
+        "enhancing": 0.90625
+      }
+    },
+    {
+      "case_id": "BRATS_134",
+      "tumor_voxels": 16515,
+      "dice": 0.73995,
+      "iou": 0.58724,
+      "precision": 0.88968,
+      "recall": 0.63336,
+      "subregion_recall": {
+        "edema": 0.5763684726305474,
+        "non_enhancing": 1.0,
+        "enhancing": 0.9747899159663865
+      }
+    },
+    {
+      "case_id": "BRATS_140",
+      "tumor_voxels": 48084,
+      "dice": 0.84835,
+      "iou": 0.73664,
+      "precision": 0.91225,
+      "recall": 0.79282,
+      "subregion_recall": {
+        "edema": 0.7851897184822522,
+        "non_enhancing": 0.6525231360223502,
+        "enhancing": 0.9609923545014822
+      }
+    },
+    {
+      "case_id": "BRATS_152",
+      "tumor_voxels": 55455,
+      "dice": 0.89777,
+      "iou": 0.8145,
+      "precision": 0.89018,
+      "recall": 0.90549,
+      "subregion_recall": {
+        "edema": 0.8955152671755725,
+        "non_enhancing": 0.9585300759597618,
+        "enhancing": 0.9991582491582491
+      }
+    },
+    {
+      "case_id": "BRATS_159",
+      "tumor_voxels": 41733,
+      "dice": 0.91127,
+      "iou": 0.83701,
+      "precision": 0.86894,
+      "recall": 0.95795,
+      "subregion_recall": {
+        "edema": 0.9468258706467662,
+        "non_enhancing": 0.9525656324582339,
+        "enhancing": 0.9803862401931202
+      }
+    },
+    {
+      "case_id": "BRATS_189",
+      "tumor_voxels": 10159,
+      "dice": 0.73651,
+      "iou": 0.58292,
+      "precision": 0.6988,
+      "recall": 0.77852,
+      "subregion_recall": {
+        "edema": 0.8111097751593123,
+        "non_enhancing": 0.6126596980255516,
+        "enhancing": 0.9
+      }
+    },
+    {
+      "case_id": "BRATS_199",
+      "tumor_voxels": 15395,
+      "dice": 0.88616,
+      "iou": 0.79559,
+      "precision": 0.92139,
+      "recall": 0.85352,
+      "subregion_recall": {
+        "edema": 0.7991344195519349,
+        "non_enhancing": 0.9493557087204075,
+        "enhancing": 0.8791051880057116
+      }
+    },
+    {
+      "case_id": "BRATS_214",
+      "tumor_voxels": 17084,
+      "dice": 0.82015,
+      "iou": 0.69513,
+      "precision": 0.87529,
+      "recall": 0.77154,
+      "subregion_recall": {
+        "edema": 0.7526462395543175,
+        "non_enhancing": 0.6983333333333334,
+        "enhancing": 0.9073188672305995
+      }
+    },
+    {
+      "case_id": "BRATS_243",
+      "tumor_voxels": 23044,
+      "dice": 0.88117,
+      "iou": 0.78757,
+      "precision": 0.90063,
+      "recall": 0.86252,
+      "subregion_recall": {
+        "edema": 0.7072305593451569,
+        "non_enhancing": 0.8867200173029091,
+        "enhancing": 1.0
+      }
+    },
+    {
+      "case_id": "BRATS_258",
+      "tumor_voxels": 14417,
+      "dice": 0.87931,
+      "iou": 0.78462,
+      "precision": 0.89445,
+      "recall": 0.86467,
+      "subregion_recall": {
+        "edema": 0.8287916322598403,
+        "non_enhancing": 0.934984520123839,
+        "enhancing": 0.9799687010954616
+      }
+    },
+    {
+      "case_id": "BRATS_263",
+      "tumor_voxels": 47029,
+      "dice": 0.93685,
+      "iou": 0.8812,
+      "precision": 0.93554,
+      "recall": 0.93817,
+      "subregion_recall": {
+        "edema": 0.9204021784666946,
+        "non_enhancing": 0.9608433734939759,
+        "enhancing": 0.9885336701972598
+      }
+    },
+    {
+      "case_id": "BRATS_268",
+      "tumor_voxels": 50792,
+      "dice": 0.89871,
+      "iou": 0.81606,
+      "precision": 0.90206,
+      "recall": 0.8954,
+      "subregion_recall": {
+        "edema": 0.9266796224319822,
+        "non_enhancing": 0.8173990295906512,
+        "enhancing": 1.0
+      }
+    },
+    {
+      "case_id": "BRATS_304",
+      "tumor_voxels": 12780,
+      "dice": 0.7739,
+      "iou": 0.63119,
+      "precision": 0.7969,
+      "recall": 0.75219,
+      "subregion_recall": {
+        "edema": 0.7281328262684352,
+        "non_enhancing": 0.9805194805194806,
+        "enhancing": 0.8737127371273713
+      }
+    },
+    {
+      "case_id": "BRATS_319",
+      "tumor_voxels": 19419,
+      "dice": 0.89315,
+      "iou": 0.80693,
+      "precision": 0.82447,
+      "recall": 0.9743,
+      "subregion_recall": {
+        "edema": 0.9484996807831454,
+        "non_enhancing": 1.0,
+        "enhancing": 0.9966329966329966
+      }
+    },
+    {
+      "case_id": "BRATS_321",
+      "tumor_voxels": 19109,
+      "dice": 0.60396,
+      "iou": 0.43263,
+      "precision": 0.43341,
+      "recall": 0.99587,
+      "subregion_recall": {
+        "edema": 0.9933181087710395,
+        "non_enhancing": 1.0,
+        "enhancing": 1.0
+      }
+    },
+    {
+      "case_id": "BRATS_393",
+      "tumor_voxels": 40950,
+      "dice": 0.91143,
+      "iou": 0.83727,
+      "precision": 0.86341,
+      "recall": 0.9651,
+      "subregion_recall": {
+        "edema": 0.9616214030595054,
+        "non_enhancing": 0.9764035801464606,
+        "enhancing": 0.9740117494772478
+      }
+    },
+    {
+      "case_id": "BRATS_411",
+      "tumor_voxels": 53280,
+      "dice": 0.92419,
+      "iou": 0.85907,
+      "precision": 0.90746,
+      "recall": 0.94155,
+      "subregion_recall": {
+        "edema": 0.8942018502303271,
+        "non_enhancing": 0.9993269015032533,
+        "enhancing": 0.9852810782053556
+      }
+    },
+    {
+      "case_id": "BRATS_428",
+      "tumor_voxels": 20270,
+      "dice": 0.79955,
+      "iou": 0.66604,
+      "precision": 0.92838,
+      "recall": 0.70212,
+      "subregion_recall": {
+        "edema": 0.5035392535392536,
+        "non_enhancing": 0.698236546062633,
+        "enhancing": 0.8706527554842162
+      }
+    },
+    {
+      "case_id": "BRATS_429",
+      "tumor_voxels": 16585,
+      "dice": 0.88525,
+      "iou": 0.79412,
+      "precision": 0.97113,
+      "recall": 0.81333,
+      "subregion_recall": {
+        "edema": 0.712526457571676,
+        "non_enhancing": 1.0,
+        "enhancing": 0.9812857390400277
+      }
+    },
+    {
+      "case_id": "BRATS_434",
+      "tumor_voxels": 16859,
+      "dice": 0.84273,
+      "iou": 0.72821,
+      "precision": 0.95577,
+      "recall": 0.7536,
+      "subregion_recall": {
+        "edema": 0.6278374487875097,
+        "non_enhancing": 0.8786324786324786,
+        "enhancing": 0.9003175479773574
+      }
+    },
+    {
+      "case_id": "BRATS_438",
+      "tumor_voxels": 5419,
+      "dice": 0.72563,
+      "iou": 0.56941,
+      "precision": 0.97152,
+      "recall": 0.57907,
+      "subregion_recall": {
+        "edema": 0.2543859649122807,
+        "non_enhancing": 0.950354609929078,
+        "enhancing": 0.9079464988198269
+      }
+    },
+    {
+      "case_id": "BRATS_444",
+      "tumor_voxels": 15008,
+      "dice": 0.79123,
+      "iou": 0.65457,
+      "precision": 0.79168,
+      "recall": 0.79078,
+      "subregion_recall": {
+        "edema": 0.7696599562693207,
+        "non_enhancing": 0.9640718562874252,
+        "enhancing": 0.9482636428065202
+      }
+    }
+  ],
+  "training_seconds": 2024.6,
+  "best_val_dice": 0.82693
+}

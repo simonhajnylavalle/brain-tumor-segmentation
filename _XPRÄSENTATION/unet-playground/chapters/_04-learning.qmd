@@ -1,0 +1,510 @@
+## From raw logits to *probabilities* and *binary masks* {#logits-sigmoid data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="01 / Logits & sigmoid"}
+
+Raw logits $z(y, x)$ serve two distinct roles: *sigmoid probabilities* for loss and backprop, *binary masks* for validation.
+
+<div class="card specimen lg-hero">
+<img src="../../_figures/BRATS_263/logit-to-mask.png" alt="BRATS_263 raw logit heatmap, sigmoid probability map, and thresholded binary mask vs expert contour">
+</div>
+
+<div class="lg-branch-pair">
+<div class="card specimen lg-card is-train">
+<div class="lg-card-head"><div class="lg-kicker">TRAINING · LOSSES.PY</div><div class="lg-sub is-teal">Continuous probabilities</div></div>
+<div class="lg-card-body">
+<div class="lg-svg">
+```{=html}
+<svg viewBox="0 0 196 68" style="width:196px;height:68px;display:block;" role="img" aria-label="Smooth sigmoid curve sigma(z) in teal with positive bell-shaped derivative sigma prime(z) in blue">
+  <!-- Axes & guides -->
+  <line x1="19" y1="11" x2="181" y2="11" stroke="#262626" stroke-width="1" stroke-dasharray="2.5 2.5"/>
+  <line x1="19" y1="53" x2="181" y2="53" stroke="#454545" stroke-width="1"/>
+  <line x1="100" y1="7" x2="100" y2="56" stroke="#454545" stroke-width="1"/>
+  <text x="13" y="14.5" fill="#777777" font-size="8.5" font-family="PT Mono, monospace" text-anchor="end">1</text>
+  <text x="13" y="56" fill="#777777" font-size="8.5" font-family="PT Mono, monospace" text-anchor="end">0</text>
+  <text x="100" y="65.5" fill="#8c8c8c" font-size="8.5" font-family="PT Mono, monospace" text-anchor="middle">z = 0</text>
+
+  <!-- Positive derivative bell curve sigma'(z) = p(1-p) -->
+  <path d="M 19,53 L 46,52.3 L 59.5,51.1 L 73,48.6 L 86.5,44.7 Q 100,40.3 113.5,44.7 L 127,48.6 L 140.5,51.1 L 154,52.3 L 181,53 Z" fill="rgba(77,124,255,0.22)"/>
+  <path d="M 19,52.9 L 46,52.3 L 59.5,51.1 L 73,48.6 L 86.5,44.7 Q 100,40.3 113.5,44.7 L 127,48.6 L 140.5,51.1 L 154,52.3 L 181,52.9" fill="none" stroke="#4d7cff" stroke-width="1.5" stroke-dasharray="3.5 2"/>
+
+  <!-- Smooth sigmoid curve sigma(z) -->
+  <path d="M 19,52.9 L 46,52.2 L 59.5,51.0 L 73,48.0 L 86.5,41.7 L 100,32.0 L 113.5,22.3 L 127,16.0 L 140.5,13.0 L 154,11.8 L 181,11.1" fill="none" stroke="#39b89b" stroke-width="2.2"/>
+  <circle cx="100" cy="32" r="2.6" fill="#39b89b" stroke="#000000" stroke-width="1"/>
+
+  <text x="152" y="25" fill="#39b89b" font-size="9.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">σ(z)</text>
+  <text x="156" y="44" fill="#4d7cff" font-size="9" font-family="PT Mono, monospace" text-anchor="middle">σ′(z)&gt;0</text>
+</svg>
+```
+</div>
+<div class="lg-math">
+<div class="lg-eq-main">$p = \sigma(z) = \dfrac{1}{1 + e^{-z}} \in (0, 1)$</div>
+<div class="lg-eq-sub is-teal">$\sigma'(z) = p(1 - p) > 0$ · smooth gradient</div>
+</div>
+</div>
+</div>
+
+<div class="card specimen lg-card is-eval">
+<div class="lg-card-head"><div class="lg-kicker">VALIDATION &amp; TEST · EVALUATION.PY</div><div class="lg-sub is-red">Hard binary mask · no backprop</div></div>
+<div class="lg-card-body">
+<div class="lg-svg">
+```{=html}
+<svg viewBox="0 0 196 68" style="width:196px;height:68px;display:block;" role="img" aria-label="Discontinuous binary step threshold at z=0 in white with flat zero derivative in red">
+  <!-- Axes & guides -->
+  <line x1="19" y1="11" x2="181" y2="11" stroke="#262626" stroke-width="1" stroke-dasharray="2.5 2.5"/>
+  <line x1="19" y1="53" x2="181" y2="53" stroke="#454545" stroke-width="1"/>
+  <line x1="100" y1="7" x2="100" y2="56" stroke="#454545" stroke-width="1"/>
+  <text x="13" y="14.5" fill="#777777" font-size="8.5" font-family="PT Mono, monospace" text-anchor="end">1</text>
+  <text x="13" y="56" fill="#777777" font-size="8.5" font-family="PT Mono, monospace" text-anchor="end">0</text>
+  <text x="100" y="65.5" fill="#8c8c8c" font-size="8.5" font-family="PT Mono, monospace" text-anchor="middle">z = 0</text>
+
+  <!-- Step function y_hat = 1[p >= 0.5] -->
+  <line x1="19" y1="53" x2="97" y2="53" stroke="#ffffff" stroke-width="2.2"/>
+  <line x1="100" y1="50" x2="100" y2="14" stroke="#666666" stroke-width="1.1" stroke-dasharray="2.5 2.5"/>
+  <line x1="100" y1="11" x2="181" y2="11" stroke="#ffffff" stroke-width="2.2"/>
+
+  <!-- Flat zero derivative in coral red -->
+  <line x1="19" y1="53" x2="96" y2="53" stroke="#f26d63" stroke-width="1.6" stroke-dasharray="4 3"/>
+  <line x1="104" y1="53" x2="181" y2="53" stroke="#f26d63" stroke-width="1.8" stroke-dasharray="4 3"/>
+  <circle cx="100" cy="53" r="2.6" fill="#000000" stroke="#ffffff" stroke-width="1.3"/>
+  <circle cx="100" cy="11" r="2.6" fill="#ffffff"/>
+
+  <text x="148" y="25" fill="#ffffff" font-size="9.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">ŷ ∈ {0, 1}</text>
+  <text x="148" y="45" fill="#f26d63" font-size="9" font-family="PT Mono, monospace" text-anchor="middle">∂ŷ/∂z = 0</text>
+</svg>
+```
+</div>
+<div class="lg-math">
+<div class="lg-eq-main">$\hat{y} = \mathbf{1}[\,p \ge 0.5\,] \;\iff\; z \ge 0$</div>
+<div class="lg-eq-sub is-red">$\partial \hat{y} / \partial z = 0\ \text{a.e.}$ · kills backprop</div>
+</div>
+</div>
+</div>
+</div>
+
+<div class="lg-notes-pair">
+<div>
+<h3>Why loss uses continuous probabilities</h3>
+<p>Both <code>BCEWithLogitsLoss</code> and <code>BinarySoftDiceLoss</code> score smooth probabilities $p \in (0, 1)$ against the expert mask $y$. Because $\sigma'(z) = p(1 - p) > 0$, <code>loss.backward()</code> pushes logits up on missed tumor pixels and down on false positives.</p>
+</div>
+<div>
+<h3>Why hard masks belong in validation</h3>
+<p>Thresholding at <code>p &gt;= 0.5</code> turns probabilities into a discrete lesion contour for patient-level <em>3D Dice</em>, <em>IoU</em>, precision, and recall. It runs strictly under <code>&#64;torch.no_grad()</code> in validation and testing — never during backprop, where a step zeroes gradients.</p>
+</div>
+</div>
+
+::: {.choice}
+**Numerical stability (`losses.py` & `evaluation.py`)** `BCEWithLogitsLoss()` fuses sigmoid via *log-sum-exp* to prevent underflow at extreme logits, `BinarySoftDiceLoss` uses `torch.sigmoid(logits)`, and `THRESHOLD = 0.5` runs only in `evaluate_patients()`.
+:::
+
+## Loss function: *binary cross-entropy* {#bce-loss data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="02 / Binary cross-entropy"}
+
+Across all 100 training patients (`155.6M` resized pixels), healthy background outnumbers tumor *56 to 1* — and *31.1%* of axial slices hold zero tumor pixels.
+
+<div class="loss-stack is-bce">
+<div class="card specimen loss-plate is-formula">
+<div class="loss-plate-head"><div class="loss-kicker">BINARY CROSS-ENTROPY · PIXELWISE AVERAGE</div><div class="loss-sub">$p_i = \sigma(z_i)$</div></div>
+<div class="loss-formula">$$\mathcal{L}_{\text{BCE}} = -\dfrac{1}{N}\sum_{i=1}^{N}\Big[\, y_i \log p_i + (1 - y_i)\log(1 - p_i) \,\Big]$$</div>
+<div class="loss-plate-foot">Equal average over all $N = B \cdot H \cdot W$ pixels per batch ($y_i \in \{0, 1\}$, $p_i \in (0, 1)$)</div>
+</div>
+
+<div class="card specimen loss-plate is-grad">
+<div class="loss-plate-head"><div class="loss-kicker">LOGIT GRADIENT · VIA CHAIN RULE</div><div class="loss-sub">$\partial \mathcal{L}_{\text{BCE}}/\partial p_i \cdot \sigma'(z_i)$</div></div>
+<div class="loss-formula">$$\dfrac{\partial \mathcal{L}_{\text{BCE}}}{\partial z_i} = \dfrac{1}{N}\,(p_i - y_i)$$</div>
+<div class="loss-plate-foot">Sigmoid derivative $p_i(1 - p_i)$ cancels cleanly — yet $1/N$ still lets 98.24% background dominate</div>
+</div>
+</div>
+
+::: {.choice}
+**Motivation for RQ2 (`losses.py`)** When pixelwise $1/N$ averaging dilutes tiny lesions, an *overlap-based* loss directly optimizes the clinical metric we care about: *Soft Dice*.
+:::
+
+## Loss function: *Soft Dice* {#objective data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="03 / Soft Dice & Hybrid"}
+
+Soft Dice scores continuous probabilities $p_i = \sigma(z_i)$ pooled across the whole mini-batch — optimizing foreground overlap directly.
+
+<div class="loss-stack is-dice">
+<div class="card specimen loss-plate is-formula">
+<div class="loss-plate-head"><div class="loss-kicker">SOFT DICE LOSS · BATCH-POOLED OVERLAP</div><div class="loss-sub">$\varepsilon = 10^{-5}$</div></div>
+<div class="loss-formula">$$\mathcal{L}_{\text{Dice}} = 1 - D, \qquad D = \dfrac{2 \sum_{i} p_i y_i + \varepsilon}{\sum_{i} p_i + \sum_{i} y_i + \varepsilon}$$</div>
+<div class="loss-plate-foot">Pools the full $(B, 1, H, W)$ mini-batch so the 31.1% tumor-free slices never trigger $0 / 0$</div>
+</div>
+
+<div class="card specimen loss-plate is-grad">
+<div class="loss-plate-head"><div class="loss-kicker">LOGIT GRADIENT · QUOTIENT + CHAIN RULE</div><div class="loss-sub">$\partial \mathcal{L}_{\text{Dice}}/\partial p_i \cdot \sigma'(z_i)$</div></div>
+<div class="loss-formula">$$\dfrac{\partial \mathcal{L}_{\text{Dice}}}{\partial z_i} = \dfrac{D - 2 y_i}{\sum_{j}(p_j + y_j) + \varepsilon}\; p_i(1 - p_i)$$</div>
+<div class="loss-plate-foot">Normalizes by foreground mass $\sum(p_j + y_j)$ instead of $N$ — tiny tumors keep strong gradients</div>
+</div>
+
+<div class="loss-hybrid-sep">
+<div class="loss-hybrid-label">HYBRID OBJECTIVE · COMBINING BOTH LOSSES (LOSSES.PY)</div>
+<div class="card specimen loss-plate is-hybrid">
+<div class="loss-formula">$$\mathcal{L}_{\text{Hybrid}} = \mathcal{L}_{\text{BCE}} + \mathcal{L}_{\text{Dice}}$$</div>
+<div class="loss-hybrid-note">Equal 1 : 1 sum pairing BCE's pixel calibration with Soft Dice's imbalance-resilient overlap</div>
+</div>
+</div>
+</div>
+
+::: {.choice}
+**Scale asymmetry (`losses.py`)** On real BraTS batches, pure BCE sits ~10× smaller in raw magnitude (`~0.012`) than Soft Dice (`~0.31`) — so inside the equal-weight hybrid, *Soft Dice drives ~90% of the gradient*.
+:::
+
+## Backpropagation: *reverse-mode gradient computation* {#chain-rule data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="04 / Backpropagation"}
+
+Given a scalar loss $\mathcal{L}(\boldsymbol{\theta})$ over all $N = 1{,}942{,}433$ U-Net weights, `loss.backward()` computes the full gradient vector $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ in *one* reverse pass.
+
+<div class="bp-top-grid">
+<div class="card specimen bp-form-plate">
+<div class="bp-plate-head"><div class="bp-kicker">PROBLEM · WHAT LOSS.BACKWARD() COMPUTES</div><div class="bp-sub">N = 1,942,433 weights</div></div>
+<div class="bp-form-body">
+<div class="bp-eq-stack">
+<div class="bp-eq-line">$$\hat{Y} = f_{\boldsymbol{\theta}}(X), \qquad \boldsymbol{\theta} = (\theta_1, \theta_2, \dots, \theta_N)^\top$$</div>
+<div class="bp-eq-line">$$\mathcal{L}(\boldsymbol{\theta}) = \mathcal{L}\big(f_{\boldsymbol{\theta}}(X),\, Y\big) \;\in\; \mathbb{R}$$</div>
+</div>
+<div class="bp-grad-box">
+<div class="bp-grad-math">$$\nabla_{\boldsymbol{\theta}}\mathcal{L} = \begin{pmatrix} \partial\mathcal{L}/\partial\theta_1 \\ \partial\mathcal{L}/\partial\theta_2 \\ \vdots \\ \partial\mathcal{L}/\partial\theta_N \end{pmatrix}$$</div>
+<div class="bp-grad-meta"><b>Full parameter gradient</b><span>One scalar sensitivity per weight — stored in <code>param.grad</code> for AdamW</span></div>
+</div>
+</div>
+</div>
+
+<div class="card specimen bp-dag-plate">
+<div class="bp-plate-head"><div class="bp-kicker">MECHANISM · LOCAL REVERSE-MODE VJP ON A DAG</div><div class="bp-sub">Forward caches · Backward reuses</div></div>
+```{=html}
+<svg viewBox="0 0 620 202" style="width:100%;height:186px;display:block;" role="img" aria-label="Forward pass computes y=g(x,theta), caches activations, branches across skip and MaxPool into scalar Loss L; backward pass starts at dL/dL=1, sums branch gradients at skip split, and applies local vector-Jacobian products to pass delta_x left and store dL/dtheta in theta.grad">
+  <defs>
+    <marker id="bp-f" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ffffff"/></marker>
+    <marker id="bp-ft" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#39b89b"/></marker>
+    <marker id="bp-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4d7cff"/></marker>
+  </defs>
+
+  <text x="12" y="15" fill="#d4d4d4" font-size="9.5" font-family="PT Mono, monospace" letter-spacing="0.9">FORWARD · EVALUATE GRAPH &amp; CACHE TENSORS</text>
+
+  <!-- Forward Row -->
+  <text x="20" y="53" fill="#ffffff" font-size="13" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">x</text>
+  <line x1="34" y1="49" x2="86" y2="49" stroke="#ffffff" stroke-width="1.4" marker-end="url(#bp-f)"/>
+
+  <rect x="92" y="27" width="154" height="44" fill="#111111" stroke="#ffffff" stroke-width="1.3"/>
+  <text x="169" y="46" fill="#ffffff" font-size="12.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Layer k: y = g(x, θ)</text>
+  <text x="169" y="62" fill="#8c8c8c" font-size="9.6" font-family="PT Mono, monospace" text-anchor="middle">Conv2d · BN · ReLU · Pool</text>
+
+  <line x1="246" y1="49" x2="300" y2="49" stroke="#ffffff" stroke-width="1.4" marker-end="url(#bp-f)"/>
+  <text x="273" y="41" fill="#d4d4d4" font-size="11.5" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">y</text>
+
+  <!-- Branch / Skip Split -->
+  <rect x="306" y="33" width="76" height="32" fill="#102924" stroke="#39b89b" stroke-width="1.2"/>
+  <text x="344" y="53" fill="#ffffff" font-size="11" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">branch h</text>
+
+  <!-- Two forward paths (Skip + Pool) -->
+  <path d="M 382 42 L 484 42" fill="none" stroke="#39b89b" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#bp-ft)"/>
+  <text x="433" y="34" fill="#39b89b" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">skip bridge</text>
+  <path d="M 382 57 L 484 57" fill="none" stroke="#ffffff" stroke-width="1.3" marker-end="url(#bp-f)"/>
+  <text x="433" y="71" fill="#a8a8a8" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">pool → … → ŷ</text>
+
+  <!-- Scalar Loss -->
+  <rect x="490" y="27" width="118" height="44" fill="#002fa7" stroke="#4d7cff" stroke-width="1.5"/>
+  <text x="549" y="46" fill="#ffffff" font-size="12.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Loss L(θ)</text>
+  <text x="549" y="62" fill="#d8e4ff" font-size="9.6" font-family="PT Mono, monospace" text-anchor="middle">1 scalar ∈ ℝ</text>
+
+  <!-- Vertical Cache & Turnaround -->
+  <line x1="169" y1="71" x2="169" y2="117" stroke="#666666" stroke-width="1.1" stroke-dasharray="3 3"/>
+  <text x="177" y="99" fill="#8c8c8c" font-size="9.3" font-family="PT Mono, monospace">cached x</text>
+
+  <path d="M 549 71 L 549 144 L 490 144" fill="none" stroke="#4d7cff" stroke-width="1.7" marker-end="url(#bp-b)"/>
+  <text x="556" y="109" fill="#4d7cff" font-size="10" font-family="PT Mono, monospace" text-anchor="start">∂L/∂L = 1</text>
+
+  <text x="12" y="99" fill="#4d7cff" font-size="9.3" font-family="PT Mono, monospace" letter-spacing="0.8">BACKWARD · ADJOINTS δ</text>
+
+  <!-- Backward incoming branch gradients -->
+  <path d="M 484 134 L 388 134" fill="none" stroke="#39b89b" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#bp-ft)"/>
+  <text x="436" y="126" fill="#39b89b" font-size="10.2" font-family="PT Mono, monospace" text-anchor="middle">δ<tspan dy="2.5" font-size="7.5">skip</tspan></text>
+  <path d="M 484 154 L 388 154" fill="none" stroke="#4d7cff" stroke-width="1.6" marker-end="url(#bp-b)"/>
+  <text x="436" y="169" fill="#4d7cff" font-size="10.2" font-family="PT Mono, monospace" text-anchor="middle">δ<tspan dy="2.5" font-size="7.5">pool</tspan></text>
+
+  <!-- Sum node at branch -->
+  <rect x="306" y="124" width="76" height="40" fill="#0a1940" stroke="#4d7cff" stroke-width="1.3"/>
+  <text x="344" y="141" fill="#ffffff" font-size="10.8" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">Σ grads</text>
+  <text x="344" y="156" fill="#9ebbff" font-size="9.2" font-family="PT Mono, monospace" text-anchor="middle">δ<tspan dy="2" font-size="7">p</tspan><tspan dy="-2"> + δ</tspan><tspan dy="2" font-size="7">s</tspan></text>
+
+  <!-- Upstream adjoint delta_y -->
+  <line x1="306" y1="144" x2="252" y2="144" stroke="#4d7cff" stroke-width="1.7" marker-end="url(#bp-b)"/>
+  <text x="279" y="135" fill="#4d7cff" font-size="10.2" font-family="PT Mono, monospace" text-anchor="middle">δ<tspan dy="2.5" font-size="7.5">y</tspan></text>
+
+  <!-- Local VJP Box -->
+  <rect x="92" y="121" width="154" height="46" fill="#0a1940" stroke="#4d7cff" stroke-width="1.6"/>
+  <text x="169" y="140" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Local VJP at Layer k</text>
+  <text x="169" y="157" fill="#9ebbff" font-size="10.2" font-family="PT Mono, monospace" text-anchor="middle">J<tspan dy="2" font-size="7.5">x</tspan><tspan dy="-2">ᵀδ</tspan><tspan dy="2" font-size="7.5">y</tspan><tspan dy="-2">  &amp;  J</tspan><tspan dy="2" font-size="7.5">θ</tspan><tspan dy="-2">ᵀδ</tspan><tspan dy="2" font-size="7.5">y</tspan></text>
+
+  <!-- Input adjoint passed left -->
+  <line x1="92" y1="144" x2="22" y2="144" stroke="#4d7cff" stroke-width="1.7" marker-end="url(#bp-b)"/>
+  <text x="55" y="135" fill="#4d7cff" font-size="10.2" font-family="PT Mono, monospace" text-anchor="middle">δ<tspan dy="2.5" font-size="7.5">x</tspan><tspan dy="-2.5"> = ∂L/∂x</tspan></text>
+  <text x="55" y="160" fill="#8c8c8c" font-size="9.5" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">to layer k−1</text>
+
+  <!-- Parameter grad stored downward -->
+  <line x1="169" y1="167" x2="169" y2="195" stroke="#ffffff" stroke-width="1.6" marker-end="url(#bp-f)"/>
+  <text x="180" y="191" fill="#ffffff" font-size="10.5" font-family="PT Mono, monospace">∂L/∂θ = (∂y/∂θ)ᵀ δ<tspan dy="2.2" font-size="7.5">y</tspan><tspan dy="-2.2">  →  </tspan><tspan fill="#4d7cff" font-weight="600">θ.grad</tspan></text>
+</svg>
+```
+<div class="bp-dag-foot">Never builds full Jacobians — each layer runs two fast local <b>Vector–Jacobian Products (VJPs)</b>.</div>
+</div>
+</div>
+
+<div class="bp-notes-3">
+<div>
+<h3>1 · One local VJP contract per operator</h3>
+<p>Every layer receives upstream sensitivity $\boldsymbol{\delta}_y = \partial\mathcal{L}/\partial y$ and computes two local rules: <code>ReLU</code> gates by $\mathbf{1}[u > 0]$, <code>MaxPool</code> routes to cached $i^*$, and <code>Conv2d</code> runs two local convolutions (next slide).</p>
+</div>
+<div>
+<h3>2 · Multivariate sum at U-Net skips</h3>
+<p>Our U-Net is a <em>DAG</em>, not a straight chain. Where encoder tensor $h$ feeds both <code>MaxPool2d</code> and a skip bridge, the multivariate chain rule <em>sums</em> both incoming sensitivities: $\boldsymbol{\delta}_h = \boldsymbol{\delta}_{\text{pool}} + \boldsymbol{\delta}_{\text{skip}}$.</p>
+</div>
+<div>
+<h3>3 · Why reverse-mode scales ($O(1)$ vs. $O(N)$)</h3>
+<p>Because $\mathcal{L} \in \mathbb{R}$ is <em>1 scalar</em> while $N = 1.94\text{M}$, seeding $\partial\mathcal{L}/\partial\mathcal{L} = 1$ backward yields <em>every entry</em> of $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ in 1 sweep (~2× forward cost) instead of 1.94M perturbations.</p>
+</div>
+</div>
+
+::: {.choice}
+**Memory link (`evaluation.py`)** Training must retain intermediate forward activations across layers for local VJPs; wrapping `evaluate_patients()` in `@torch.no_grad()` skips that cache during validation and testing.
+:::
+
+## Backprop through Conv2d: *weight and input gradients* {#backprop-conv data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="05 / Backprop in conv"}
+
+Forward $Y_{b,m,h,w} = \sum_{c}\sum_{u,v} W_{m,c,u,v}\, X_{b,c,h+u,w+v}$ yields two exact VJPs from $\delta = \partial\mathcal{L}/\partial Y$ — updating $W$ and passing blame to $X$.
+
+<div class="bpc-grid">
+<div class="bpc-col">
+<div class="card specimen bpc-plate is-ikb">
+<div class="bp-plate-head"><div class="bp-kicker">1 · WEIGHT GRADIENT · STORED IN W.GRAD</div><div class="bp-sub">(C_out, C_in, k, k)</div></div>
+<div class="bpc-eq">$$\dfrac{\partial \mathcal{L}}{\partial W_{m,c,u,v}} = \sum_{b=1}^{B}\sum_{h=1}^{H}\sum_{w=1}^{W} \delta_{b,m,h,w}\, X_{b,c,h+u,w+v}$$</div>
+```{=html}
+<svg viewBox="0 0 510 112" style="width:100%;height:106px;display:block;" role="img" aria-label="Cross-correlating shifted input X_{b,c} with upstream error delta_{b,m} and summing over batch B and spatial positions (h,w) produces one scalar gradient entry in the 3x3 kernel W.grad">
+  <defs>
+    <marker id="bc-w" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4d7cff"/></marker>
+  </defs>
+
+  <!-- Input X_{b,c} 3x3 mini-map -->
+  <g stroke="#3c3c3c" stroke-width="1">
+    <rect x="20" y="12" width="24" height="24" fill="rgba(77,124,255,0.28)" stroke="#4d7cff"/>
+    <rect x="44" y="12" width="24" height="24" fill="rgba(77,124,255,0.28)" stroke="#4d7cff"/>
+    <rect x="68" y="12" width="24" height="24" fill="#141414"/>
+    <rect x="20" y="36" width="24" height="24" fill="rgba(77,124,255,0.28)" stroke="#4d7cff"/>
+    <rect x="44" y="36" width="24" height="24" fill="rgba(77,124,255,0.28)" stroke="#4d7cff"/>
+    <rect x="68" y="36" width="24" height="24" fill="#141414"/>
+    <rect x="20" y="60" width="24" height="24" fill="#141414"/>
+    <rect x="44" y="60" width="24" height="24" fill="#141414"/>
+    <rect x="68" y="60" width="24" height="24" fill="#141414"/>
+  </g>
+  <text x="56" y="102" fill="#d4d4d4" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">X<tspan dy="2.2" font-size="7.4">b,c</tspan><tspan dy="-2.2"> (h+u,w+v)</tspan></text>
+
+  <!-- Hadamard symbol -->
+  <text x="116" y="54" fill="#ffffff" font-size="17" text-anchor="middle">⊙</text>
+
+  <!-- Error map delta_{b,m} 3x3 mini-map -->
+  <g stroke="#3c3c3c" stroke-width="1">
+    <rect x="140" y="12" width="24" height="24" fill="#141414"/>
+    <rect x="164" y="12" width="24" height="24" fill="#141414"/>
+    <rect x="188" y="12" width="24" height="24" fill="#141414"/>
+    <rect x="140" y="36" width="24" height="24" fill="#141414"/>
+    <rect x="164" y="36" width="24" height="24" fill="rgba(57,184,155,0.28)" stroke="#39b89b"/>
+    <rect x="188" y="36" width="24" height="24" fill="rgba(57,184,155,0.28)" stroke="#39b89b"/>
+    <rect x="140" y="60" width="24" height="24" fill="#141414"/>
+    <rect x="164" y="60" width="24" height="24" fill="rgba(57,184,155,0.28)" stroke="#39b89b"/>
+    <rect x="188" y="60" width="24" height="24" fill="rgba(57,184,155,0.28)" stroke="#39b89b"/>
+  </g>
+  <text x="176" y="102" fill="#39b89b" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">δ<tspan dy="2.2" font-size="7.4">b,m</tspan><tspan dy="-2.2"> (at h,w)</tspan></text>
+
+  <!-- Sum arrow -->
+  <line x1="226" y1="48" x2="364" y2="48" stroke="#4d7cff" stroke-width="1.6" marker-end="url(#bc-w)"/>
+  <text x="295" y="37" fill="#ffffff" font-size="11" font-family="PT Mono, monospace" text-anchor="middle">Σ<tspan dy="2.5" font-size="7.6">b=1..B</tspan><tspan dy="-2.5"> Σ</tspan><tspan dy="2.5" font-size="7.6">h,w</tspan></text>
+  <text x="295" y="65" fill="#8c8c8c" font-size="10" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">cross-correlate X &amp; δ</text>
+
+  <!-- Output 3x3 W.grad -->
+  <g stroke="#444444" stroke-width="1" font-family="PT Mono, monospace" font-size="10.5" text-anchor="middle">
+    <rect x="380" y="12" width="26" height="24" fill="rgba(77,124,255,0.38)" stroke="#4d7cff" stroke-width="1.5"/>
+    <text x="393" y="28" fill="#ffffff" font-weight="600">g₁</text>
+    <rect x="406" y="12" width="26" height="24" fill="#141414"/>
+    <text x="419" y="28" fill="#666666">·</text>
+    <rect x="432" y="12" width="26" height="24" fill="#141414"/>
+    <text x="445" y="28" fill="#666666">·</text>
+    <rect x="380" y="36" width="26" height="24" fill="#141414"/>
+    <text x="393" y="52" fill="#666666">·</text>
+    <rect x="406" y="36" width="26" height="24" fill="#141414"/>
+    <text x="419" y="52" fill="#666666">·</text>
+    <rect x="432" y="36" width="26" height="24" fill="#141414"/>
+    <text x="445" y="52" fill="#666666">·</text>
+    <rect x="380" y="60" width="26" height="24" fill="#141414"/>
+    <text x="393" y="76" fill="#666666">·</text>
+    <rect x="406" y="60" width="26" height="24" fill="#141414"/>
+    <text x="419" y="76" fill="#666666">·</text>
+    <rect x="432" y="60" width="26" height="24" fill="#141414"/>
+    <text x="445" y="76" fill="#666666">·</text>
+  </g>
+  <text x="419" y="102" fill="#4d7cff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">∂L/∂W<tspan dy="2.2" font-size="7.4">m,c</tspan><tspan dy="-2.2"> (3×3)</tspan></text>
+</svg>
+```
+<div class="bpc-plate-foot">Shared across every pixel &amp; slice → sum votes over $(B, H, W)$</div>
+</div>
+
+<div class="bpc-explain">
+<p><b>Weight sharing ⇒ spatial + batch sum:</b> Because $W_{m,c,u,v}$ acts at every $(b, h, w)$, all <code>32 × 128² = 524,288</code> positions in Enc 1 vote on one scalar entry of <code>W.grad</code>.</p>
+<p style="margin-top:7px;"><b>Tumor intuition:</b> On a missed bright FLAIR lesion ($y=1, p=0.2 \Rightarrow \delta < 0$ with $X > 0$), $\partial\mathcal{L}/\partial W < 0$, so descent steps $W \leftarrow W - \eta g$ <em>raise</em> that filter weight.</p>
+</div>
+</div>
+
+<div class="bpc-col">
+<div class="card specimen bpc-plate is-teal">
+<div class="bp-plate-head"><div class="bp-kicker">2 · INPUT GRADIENT · PASSED TO PREVIOUS LAYER</div><div class="bp-sub">(B, C_in, H, W)</div></div>
+<div class="bpc-eq">$$\dfrac{\partial \mathcal{L}}{\partial X_{b,c,h,w}} = \sum_{m=1}^{C_{\text{out}}}\sum_{u,v=-1}^{1} \delta_{b,m,h-u,w-v}\, W_{m,c,u,v}$$</div>
+```{=html}
+<svg viewBox="0 0 510 112" style="width:100%;height:106px;display:block;" role="img" aria-label="Because input pixel X(h,w) sits at bottom-right (w9) of the window centered at (h-1,w-1) and at top-left (w1) of the window centered at (h+1,w+1), collecting upstream error delta onto X(h,w) pairs opposite corners, which equals correlation with the 180-degree rotated kernel W summed over output channels m">
+  <defs>
+    <marker id="bc-x" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#39b89b"/></marker>
+  </defs>
+
+  <!-- 3x3 error neighborhood around (h,w) -->
+  <g stroke="#3c3c3c" stroke-width="1" font-family="PT Mono, monospace" font-size="10.5" text-anchor="middle">
+    <rect x="14" y="12" width="26" height="24" fill="rgba(224,130,61,0.30)" stroke="#e0823d" stroke-width="1.4"/>
+    <text x="27" y="28" fill="#ffffff" font-weight="600">δ₁</text>
+    <rect x="40" y="12" width="26" height="24" fill="#141414"/><text x="53" y="28" fill="#666666">·</text>
+    <rect x="66" y="12" width="26" height="24" fill="#141414"/><text x="79" y="28" fill="#666666">·</text>
+
+    <rect x="14" y="36" width="26" height="24" fill="#141414"/><text x="27" y="52" fill="#666666">·</text>
+    <rect x="40" y="36" width="26" height="24" fill="#202020" stroke="#777777"/>
+    <text x="53" y="52" fill="#ffffff">δ₅</text>
+    <rect x="66" y="36" width="26" height="24" fill="#141414"/><text x="79" y="52" fill="#666666">·</text>
+
+    <rect x="14" y="60" width="26" height="24" fill="#141414"/><text x="27" y="76" fill="#666666">·</text>
+    <rect x="40" y="60" width="26" height="24" fill="#141414"/><text x="53" y="76" fill="#666666">·</text>
+    <rect x="66" y="60" width="26" height="24" fill="rgba(77,124,255,0.34)" stroke="#4d7cff" stroke-width="1.4"/>
+    <text x="79" y="76" fill="#ffffff" font-weight="600">δ₉</text>
+  </g>
+  <text x="53" y="102" fill="#d4d4d4" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">δ around (h,w)</text>
+
+  <text x="111" y="54" fill="#ffffff" font-size="17" text-anchor="middle">⊙</text>
+
+  <!-- 180-deg rotated kernel W -->
+  <g stroke="#3c3c3c" stroke-width="1" font-family="PT Mono, monospace" font-size="10.5" text-anchor="middle">
+    <rect x="130" y="12" width="26" height="24" fill="rgba(224,130,61,0.30)" stroke="#e0823d" stroke-width="1.4"/>
+    <text x="143" y="28" fill="#ffffff" font-weight="600">w₉</text>
+    <rect x="156" y="12" width="26" height="24" fill="#141414"/><text x="169" y="28" fill="#666666">·</text>
+    <rect x="182" y="12" width="26" height="24" fill="#141414"/><text x="195" y="28" fill="#666666">·</text>
+
+    <rect x="130" y="36" width="26" height="24" fill="#141414"/><text x="143" y="52" fill="#666666">·</text>
+    <rect x="156" y="36" width="26" height="24" fill="#202020" stroke="#777777"/>
+    <text x="169" y="52" fill="#ffffff">w₅</text>
+    <rect x="182" y="36" width="26" height="24" fill="#141414"/><text x="195" y="52" fill="#666666">·</text>
+
+    <rect x="130" y="60" width="26" height="24" fill="#141414"/><text x="143" y="76" fill="#666666">·</text>
+    <rect x="156" y="60" width="26" height="24" fill="#141414"/><text x="169" y="76" fill="#666666">·</text>
+    <rect x="182" y="60" width="26" height="24" fill="rgba(77,124,255,0.34)" stroke="#4d7cff" stroke-width="1.4"/>
+    <text x="195" y="76" fill="#ffffff" font-weight="600">w₁</text>
+  </g>
+  <text x="169" y="102" fill="#e0823d" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">rot₁₈₀°(W<tspan dy="2.2" font-size="7.4">m,c</tspan><tspan dy="-2.2">)</tspan></text>
+
+  <!-- Arrow to concrete proof box -->
+  <line x1="218" y1="48" x2="296" y2="48" stroke="#39b89b" stroke-width="1.6" marker-end="url(#bc-x)"/>
+  <text x="257" y="37" fill="#39b89b" font-size="10.8" font-family="PT Mono, monospace" text-anchor="middle">Σ<tspan dy="2.5" font-size="7.5">m</tspan><tspan dy="-2.5"> Σ</tspan><tspan dy="2.5" font-size="7.5">u,v</tspan></text>
+  <text x="257" y="65" fill="#8c8c8c" font-size="9.8" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">over C<tspan dy="2" font-size="7.5">out</tspan></text>
+
+  <!-- Concrete corner-pairing proof box -->
+  <rect x="304" y="12" width="194" height="72" fill="#111111" stroke="#3c3c3c" stroke-width="1.1"/>
+  <text x="401" y="29" fill="#ffffff" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">∂L/∂X<tspan dy="2.2" font-size="7.4">b,c,h,w</tspan><tspan dy="-2.2"> gathers:</tspan></text>
+  <text x="401" y="47" font-size="9.8" font-family="PT Mono, monospace" text-anchor="middle"><tspan fill="#e0823d" font-weight="600">δ₁·w₉</tspan><tspan fill="#a8a8a8">  (X was bot-right)</tspan></text>
+  <text x="401" y="62" font-size="9.8" font-family="PT Mono, monospace" text-anchor="middle"><tspan fill="#4d7cff" font-weight="600">+ δ₉·w₁</tspan><tspan fill="#a8a8a8"> (X was top-left)</tspan></text>
+  <text x="401" y="77" fill="#8c8c8c" font-size="9.5" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">+ 7 remaining offsets, ∀ m</text>
+  <text x="401" y="102" fill="#39b89b" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">= Transposed conv (Mᵀ δ)</text>
+</svg>
+```
+<div class="bpc-plate-foot">Substitute $(u',v') = (-u,-v)$ ⇒ correlation with $\operatorname{rot}_{180^\circ}(W)$</div>
+</div>
+
+<div class="bpc-explain">
+<p><b>Why $\operatorname{rot}_{180^\circ}(W)$ (zero mystery):</b> Pixel $X_{h,w}$ appeared at offset $(+1,+1)$ inside window $(h-1,w-1)$, so error $\delta_{h-1,w-1}$ returns multiplied by $W_{+1,+1}$ — opposite corner to opposite corner.</p>
+<p style="margin-top:7px;"><b>Unifies with Chapter II:</b> Swapping $C_{\text{out}} \leftrightarrow C_{\text{in}}$ and flipping $W$ by $180^\circ$ makes backward `Conv2d` a <em>transposed convolution</em> ($M^\top \delta$).</p>
+</div>
+</div>
+</div>
+
+::: {.choice}
+**GPU efficiency (`unet.py`)** Forward `Conv2d`, weight gradient $\partial\mathcal{L}/\partial W$, and input gradient $\partial\mathcal{L}/\partial X$ are *all* matrix-free 2D convolutions — executed by the exact same fast GPU primitives.
+:::
+
+## Optimization step: *AdamW* {#training data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="06 / AdamW optimization"}
+
+Every batch of 32 shuffled slices runs five PyTorch lines, using *AdamW* (`lr = 0.001`, `weight_decay = 1e-4`) to turn $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ into weight updates.
+
+:::: {.pair-equal style="align-items:stretch;margin-top:2px;"}
+<div class="listing">
+<span class="file">train.py · train_one_epoch (exact loop)</span>
+
+```{.python code-line-numbers="1|2-3|4|5"}
+optimizer.zero_grad()
+logits = model(images.to(device))
+loss = criterion(logits, masks.to(device))
+loss.backward()
+optimizer.step()
+```
+</div>
+
+<div>
+<span class="file">AdamW update rule (decoupled decay λ = 10⁻⁴)</span>
+<div class="eq-box" style="margin-top:3px;font-size:15px;padding:12px 15px;">
+$$m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t, \qquad v_t = \beta_2 v_{t-1} + (1-\beta_2) g_t^2$$
+$$\theta_t = \underbrace{(1 - \eta_t \lambda)\,\theta_{t-1}}_{\text{decoupled decay}} \;-\; \eta_t \,\dfrac{\hat{m}_t}{\sqrt{\hat{v}_t} + \varepsilon}$$
+</div>
+</div>
+::::
+
+<div class="code-notes-3" style="max-width:none;margin-top:12px;">
+<div>
+<h3>1 · Momentum ($\hat{m}_t$)</h3>
+<p>Exponential average of gradients smooths noisy 32-slice batches mixing large tumors with empty planes.</p>
+</div>
+<div>
+<h3>2 · Adaptive step ($1/\sqrt{\hat{v}_t}$)</h3>
+<p>Scales each parameter’s step inversely by typical gradient magnitude across shallow 16-ch vs. deep 256-ch layers.</p>
+</div>
+<div>
+<h3>3 · Decoupled decay ($\lambda$)</h3>
+<p>Shrinks weights directly rather than folding $\lambda\theta$ into $g_t$, keeping regularization uniform across layers.</p>
+</div>
+</div>
+
+<div class="norm-alts" style="margin-top:11px;">
+<span class="alts-label">Major competing optimizer alternatives</span>
+<div class="norm-alts-grid">
+<div><h3>Plain SGD</h3><p>Steps directly along $-g_t$; noisy on shuffled slices and sensitive to per-layer gradient scale.</p></div>
+<div><h3>SGD + Momentum</h3><p>Smooths steps with one global LR; strong in <code>nnU-Net</code>, but demands careful LR &amp; schedule tuning.</p></div>
+<div><h3>RMSprop</h3><p>Normalizes each parameter by running $g_t^2$ ($v_t$), omitting Adam’s first-moment momentum $m_t$.</p></div>
+<div><h3>Adam (coupled L2)</h3><p>Adds $\lambda\theta$ into $g_t$, distorting weight decay via $1/\sqrt{\hat{v}_t}$ — directly fixed by <code>AdamW</code>.</p></div>
+</div>
+</div>
+
+::: {.choice}
+**Experimental control (`train.py`)** Switching RQ2 across `"bce"`, `"dice"`, and `"bce_dice"` changes *only* `criterion` on line 3 while holding optimizer, batch size `32`, epochs `15`, and seed `42` fixed.
+:::
+
+## Cosine annealing and the *onset of the generalization gap* {#cosine-lr data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="07 / Cosine annealing"}
+
+After each epoch, `CosineAnnealingLR(optimizer, T_max=15)` tapers the learning rate smoothly from $10^{-3}$ toward $0$ — bold steps early, quiet settling late.
+
+<div class="card specimen" style="margin-bottom:14px;">
+<img src="../../_figures/cosine-dynamics.png" alt="Cosine annealing learning rate schedule and train vs validation loss for FLAIR+T1gd BCE+Dice run" style="width:100%;height:262px;object-fit:contain;">
+</div>
+
+<div class="cols-3">
+<div class="card plain accent-black">
+<h3>Smooth half-cosine decay</h3>
+<p style="font-size:14.8px;">$\eta_t = \tfrac{1}{2}\eta_0\big(1 + \cos(\pi t / T_{\max})\big)$ eliminates abrupt manual step drops.</p>
+</div>
+<div class="card plain accent-black">
+<h3>Spot the overfitting bend</h3>
+<p style="font-size:14.8px;">After <em>Epoch 4</em>, training loss keeps falling (<code>0.15 → 0.11</code>) while validation loss flattens near <code>0.33</code>.</p>
+</div>
+<div class="card plain accent-ikb">
+<h3>Why checkpointing wins</h3>
+<p style="font-size:14.8px;">Scoring all 25 validation patients every epoch saves the <em>Epoch 4 peak (0.834)</em> instead of Epoch 15.</p>
+</div>
+</div>
+
+::: {.choice}
+**Transition → Chapter V** Every data, architectural, and optimization choice is now explicit — next we audit all *five controlled runs* on the 25 held-out test patients.
+:::

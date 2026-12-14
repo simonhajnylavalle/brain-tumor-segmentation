@@ -1,0 +1,30 @@
+project:
+  type: default
+  render: [index.qmd]
+  output-dir: rendered
+format:
+  revealjs:
+    theme: default
+    css: theme.css
+    width: 1280
+    height: 720
+    margin: 0
+    center: false
+    slide-level: 2
+    transition: none
+    background-transition: none
+    controls: false
+    menu: false
+    progress: true
+    include-after-body:
+      - navigation/progress.html
+      - labs/labs.html
+      - labs/viewer3d.html
+    hash: true
+    total-time: 1800
+    auto-stretch: false
+    embed-resources: true
+    html-math-method: mathml
+    code-copy: false
+    syntax-highlighting: atom-one
+    lang: en

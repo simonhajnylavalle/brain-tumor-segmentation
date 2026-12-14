@@ -1,0 +1,446 @@
+## DoubleConv: *central unit of the U-Net* {#doubleconv data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="01 / DoubleConv block"}
+
+Every stage runs the same two-step feature transformation at fixed $(H, W)$ — only pooling or upsampling changes resolution.
+
+<div class="dc-chain-row">
+<div class="dc-chain-group">
+<div class="dc-chain-head">
+<div class="dc-chain-label">DoubleConv · fixed resolution H × W (repeated 9×)</div>
+<div class="dc-chain-hint">2 × (3×3 conv) = 5×5 local RF · 28% fewer weights than one 5×5</div>
+</div>
+<div class="dc-chain-nodes">
+<div class="dc-node is-wide"><b>Conv 1</b><span>3×3 · C<sub>in</sub>→C<sub>out</sub></span></div>
+<div class="dc-arr">→</div>
+<div class="dc-node"><b>BN 1</b><span>scale</span></div>
+<div class="dc-arr">→</div>
+<div class="dc-node"><b>ReLU 1</b><span>max(0, z)</span></div>
+<div class="dc-arr">→</div>
+<div class="dc-node is-opt"><b>[Drop2d]</b><span>bottleneck</span></div>
+<div class="dc-arr">→</div>
+<div class="dc-node is-wide"><b>Conv 2</b><span>3×3 · C<sub>out</sub>→C<sub>out</sub></span></div>
+<div class="dc-arr">→</div>
+<div class="dc-node"><b>BN 2</b><span>scale</span></div>
+<div class="dc-arr">→</div>
+<div class="dc-node"><b>ReLU 2</b><span>max(0, z)</span></div>
+</div>
+</div>
+
+<div class="dc-bridge-arr">→</div>
+
+<div class="dc-chain-bridge">
+<div class="dc-chain-label is-ikb">Between blocks</div>
+<div class="dc-bridge-stack">
+<div class="dc-bridge-item"><b>+ MaxPool2d</b><span>Encoder · ½ H × W</span></div>
+<div class="dc-bridge-item"><b>UpConv + Concat →</b><span>Decoder · 2× H × W</span></div>
+</div>
+</div>
+</div>
+
+<div class="dc-code-pair">
+<div class="dc-code">
+<div class="dc-code-head"><div class="dc-code-title">UNET.PY · DOUBLECONV</div><div class="dc-code-sub">11 lines → 18 of 19 conv layers</div></div>
+
+```python
+layers = [
+    nn.Conv2d(in_channels, out_channels, 3, padding=1, bias=False),
+    nn.BatchNorm2d(out_channels), nn.ReLU(inplace=True),
+]
+if dropout > 0.0:
+    layers.append(nn.Dropout2d(p=dropout))
+layers.extend([
+    nn.Conv2d(out_channels, out_channels, 3, padding=1, bias=False),
+    nn.BatchNorm2d(out_channels), nn.ReLU(inplace=True),
+])
+self.block = nn.Sequential(*layers)
+```
+</div>
+
+<div class="dc-code dc-code-unet">
+<div class="dc-code-head"><div class="dc-code-title">UNET.PY · UNET.__INIT__</div><div class="dc-code-sub">11 lines wire the entire 1.94M U-Net</div></div>
+
+```python
+ch = in_channels                          # 2 (FLAIR + T1gd)
+for feat in features:                     # (16, 32, 64, 128)
+    self.downs.append(DoubleConv(ch, feat))
+    ch = feat
+self.bottleneck = DoubleConv(128, 256, dropout=dropout)
+ch = 256
+for feat in reversed(features):           # (128, 64, 32, 16)
+    self.upconvs.append(nn.ConvTranspose2d(ch, feat, 2, stride=2))
+    self.decoders.append(DoubleConv(feat * 2, feat))
+    ch = feat
+self.final_conv = nn.Conv2d(16, out_channels, kernel_size=1)
+```
+</div>
+</div>
+
+<div class="dc-assembly">
+<h3>Concrete tensor flow across the 9 blocks</h3>
+<table class="dc-table">
+<thead><tr><th>Stage</th><th>Modular composition</th><th>Channel progression (C)</th><th>Spatial grid (H × W)</th></tr></thead>
+<tbody>
+<tr><td><b>Encoder</b> (×4)</td><td><code>DoubleConv</code> → <b><code>MaxPool2d(2, 2)</code></b></td><td>2 → 16 → 32 → 64 → 128</td><td>128² → 64² → 32² → 16² → 8²</td></tr>
+<tr><td><b>Bottleneck</b> (×1)</td><td><code>DoubleConv</code> + <code>Dropout2d(0.1)</code></td><td>128 → 256</td><td>fixed 8 × 8</td></tr>
+<tr><td><b>Decoder</b> (×4)</td><td><b><code>UpConv</code></b> + <b><code>Concat</code></b> → <code>DoubleConv</code></td><td>256 → 128 → 64 → 32 → 16</td><td>8² → 16² → 32² → 64² → 128²</td></tr>
+<tr><td><b>Output head</b></td><td><code>Conv2d(16, 1, kernel_size=1)</code></td><td>16 → 1</td><td>128 × 128 logit</td></tr>
+</tbody>
+</table>
+</div>
+
+::: {.choice}
+**Mental model (`unet.py`)** Understand one `DoubleConv` block plus two scale bridges (`MaxPool2d` down, `ConvTranspose2d` + skip up) — and the whole 1.94M U-Net is clear.
+:::
+
+## Interactive U-Net: *trace real activations* {#unet-shape data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="02 / U-Net architecture"}
+
+Click any stage to trace our trained U-Net on *BRATS_263* (`z = 54`): each hidden stage displays *1 of $C$ feature maps* — the single channel with highest tumor contrast.
+
+<div id="lab-unet" class="lab-shell">
+<div class="stage-preload" hidden>
+<img data-stage="input" src="../../_figures/unet_stages/input_flair.png" alt="">
+<img data-stage="enc1" src="../../_figures/unet_stages/enc1.png" alt="">
+<img data-stage="enc2" src="../../_figures/unet_stages/enc2.png" alt="">
+<img data-stage="enc3" src="../../_figures/unet_stages/enc3.png" alt="">
+<img data-stage="enc4" src="../../_figures/unet_stages/enc4.png" alt="">
+<img data-stage="bottleneck" src="../../_figures/unet_stages/bottleneck.png" alt="">
+<img data-stage="dec4" src="../../_figures/unet_stages/dec4.png" alt="">
+<img data-stage="dec3" src="../../_figures/unet_stages/dec3.png" alt="">
+<img data-stage="dec2" src="../../_figures/unet_stages/dec2.png" alt="">
+<img data-stage="dec1" src="../../_figures/unet_stages/dec1.png" alt="">
+<img data-stage="head" src="../../_figures/unet_stages/probs.png" alt="">
+</div>
+
+<div class="unet-lab-grid">
+<div class="unet-svg-wrap">
+```{=html}
+<svg viewBox="0 0 650 385" style="width:100%;height:352px;display:block;" role="img" aria-label="Interactive U-Net architecture diagram">
+  <defs>
+    <marker id="ua" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8c8c8c"/></marker>
+    <marker id="us" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4d7cff"/></marker>
+  </defs>
+  <text x="134" y="18" fill="#d4d4d4" font-size="11" font-family="PT Mono, monospace" text-anchor="middle" letter-spacing="1.2">ENCODER (DOWNS)</text>
+  <text x="510" y="18" fill="#d4d4d4" font-size="11" font-family="PT Mono, monospace" text-anchor="middle" letter-spacing="1.2">DECODER (UPCONVS + DECODERS)</text>
+  <text x="325" y="18" fill="#4d7cff" font-size="11.5" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">skip concatenations</text>
+  <line x1="176" y1="68" x2="458" y2="68" stroke="#4d7cff" stroke-width="1.3" stroke-dasharray="5 5" marker-end="url(#us)"/>
+  <line x1="208" y1="134" x2="426" y2="134" stroke="#4d7cff" stroke-width="1.3" stroke-dasharray="5 5" marker-end="url(#us)"/>
+  <line x1="240" y1="200" x2="394" y2="200" stroke="#4d7cff" stroke-width="1.3" stroke-dasharray="5 5" marker-end="url(#us)"/>
+  <line x1="272" y1="266" x2="362" y2="266" stroke="#4d7cff" stroke-width="1.3" stroke-dasharray="5 5" marker-end="url(#us)"/>
+  <path d="M 68 68 L 88 68" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ua)"/>
+  <path d="M 134 90 L 134 104 L 166 104 L 166 112" fill="none" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ua)"/>
+  <path d="M 166 156 L 166 170 L 198 170 L 198 178" fill="none" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ua)"/>
+  <path d="M 198 222 L 198 236 L 230 236 L 230 244" fill="none" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ua)"/>
+  <path d="M 230 288 L 230 310 L 266 310 L 266 320" fill="none" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ua)"/>
+  <path d="M 384 322 L 384 310 L 414 310 L 414 290" fill="none" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ua)"/>
+  <path d="M 414 244 L 414 234 L 446 234 L 446 224" fill="none" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ua)"/>
+  <path d="M 446 178 L 446 168 L 478 168 L 478 158" fill="none" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ua)"/>
+  <path d="M 478 112 L 478 102 L 510 102 L 510 92" fill="none" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ua)"/>
+  <path d="M 556 68 L 574 68" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ua)"/>
+  <text x="325" y="61" fill="#8c8c8c" font-size="10.5" font-family="PT Mono, monospace" text-anchor="middle">128² · 16 ch</text>
+  <text x="325" y="127" fill="#8c8c8c" font-size="10.5" font-family="PT Mono, monospace" text-anchor="middle">64² · 32 ch</text>
+  <text x="325" y="193" fill="#8c8c8c" font-size="10.5" font-family="PT Mono, monospace" text-anchor="middle">32² · 64 ch</text>
+  <text x="325" y="259" fill="#8c8c8c" font-size="10.5" font-family="PT Mono, monospace" text-anchor="middle">16² · 128 ch</text>
+  <g class="unet-node" data-stage="input"><rect x="10" y="46" width="58" height="44" fill="#111111" stroke="#484848" stroke-width="1.2"/><text x="39" y="65" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Input</text><text x="39" y="81" fill="#8c8c8c" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">2 ch</text></g>
+  <g class="unet-node" data-stage="enc1"><rect x="92" y="46" width="84" height="44" fill="#111111" stroke="#5a5a5a" stroke-width="1.2"/><text x="134" y="65" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 1</text><text x="134" y="81" fill="#9ebbff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">16 · 128²</text></g>
+  <g class="unet-node" data-stage="enc2"><rect x="124" y="112" width="84" height="44" fill="#111111" stroke="#5a5a5a" stroke-width="1.2"/><text x="166" y="131" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 2</text><text x="166" y="147" fill="#9ebbff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">32 · 64²</text></g>
+  <g class="unet-node" data-stage="enc3"><rect x="156" y="178" width="84" height="44" fill="#111111" stroke="#5a5a5a" stroke-width="1.2"/><text x="198" y="197" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 3</text><text x="198" y="213" fill="#9ebbff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">64 · 32²</text></g>
+  <g class="unet-node" data-stage="enc4"><rect x="188" y="244" width="84" height="44" fill="#111111" stroke="#5a5a5a" stroke-width="1.2"/><text x="230" y="263" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 4</text><text x="230" y="279" fill="#9ebbff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">128 · 16²</text></g>
+  <g class="unet-node active" data-stage="bottleneck"><rect x="248" y="322" width="154" height="50" fill="#0a1940" stroke="#4d7cff" stroke-width="2"/><text x="325" y="343" fill="#4d7cff" font-size="12.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Bottleneck + Drop2d</text><text x="325" y="361" fill="#ffffff" font-size="10.5" font-family="PT Mono, monospace" text-anchor="middle">256 ch · 8 × 8 (45.6%)</text></g>
+  <g class="unet-node" data-stage="dec4"><rect x="372" y="244" width="84" height="44" fill="#111111" stroke="#5a5a5a" stroke-width="1.2"/><text x="414" y="263" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 4</text><text x="414" y="279" fill="#9ebbff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">128 · 16²</text></g>
+  <g class="unet-node" data-stage="dec3"><rect x="404" y="178" width="84" height="44" fill="#111111" stroke="#5a5a5a" stroke-width="1.2"/><text x="446" y="197" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 3</text><text x="446" y="213" fill="#9ebbff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">64 · 32²</text></g>
+  <g class="unet-node" data-stage="dec2"><rect x="436" y="112" width="84" height="44" fill="#111111" stroke="#5a5a5a" stroke-width="1.2"/><text x="478" y="131" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 2</text><text x="478" y="147" fill="#9ebbff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">32 · 64²</text></g>
+  <g class="unet-node" data-stage="dec1"><rect x="468" y="46" width="84" height="44" fill="#111111" stroke="#5a5a5a" stroke-width="1.2"/><text x="510" y="65" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 1</text><text x="510" y="81" fill="#9ebbff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">16 · 128²</text></g>
+  <g class="unet-node" data-stage="head"><rect x="578" y="46" width="62" height="44" fill="#111111" stroke="#ffffff" stroke-width="1.4"/><text x="609" y="65" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">1×1</text><text x="609" y="81" fill="#4d7cff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">1 ch</text></g>
+</svg>
+```
+</div>
+
+<div class="unet-inspector">
+<div>
+<div class="unet-insp-top">
+<img data-role="insp-img" src="../../_figures/unet_stages/bottleneck.png" alt="Real activation at inspected U-Net stage">
+<div>
+<span style="font-family:var(--font-serif);font-style:italic;font-size:13px;color:var(--ikb-bright);">Select stage on diagram</span>
+<h3 data-role="insp-title" style="font-size:21px;margin:3px 0 3px;font-weight:500;">Bottleneck</h3>
+<div data-role="insp-role" style="font-family:var(--font-mono);font-size:11.5px;color:var(--on-black-muted);line-height:1.35;">MaxPool + DoubleConv(128 → 256)</div>
+</div>
+</div>
+
+<div class="unet-kv">
+<div><small>Output Tensor</small><b data-role="insp-shape">B × 256 × 8 × 8</b></div>
+<div><small>Stage Params</small><b data-role="insp-params">885,760</b></div>
+<div><small>Receptive Field</small><b data-role="insp-rf">140 × 140</b></div>
+<div><small>Budget Share</small><b data-role="insp-share" style="color:var(--ikb-bright);">45.6%</b></div>
+</div>
+</div>
+
+<p data-role="insp-note" style="font-size:14px;line-height:1.42;color:var(--on-black-text);border-top:1px solid var(--box-rule);padding-top:9px;"></p>
+</div>
+</div>
+</div>
+
+::: {.choice}
+**Symmetric geometry (`unet.py`)** The encoder trades spatial detail (`128² → 8²`) for semantic depth (`2 → 256` ch); the decoder reverses every step while borrowing crisp borders across four *skip bridges*.
+:::
+
+## Bottleneck layer: *spatial Dropout2d* {#bottleneck data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="03 / Bottleneck & Dropout2d"}
+
+At the `8 × 8` bottleneck, 256 channels hold 45.6% of all weights — `Dropout2d(0.1)` drops whole maps to prevent co-adaptation.
+
+<div class="bn-top-pair">
+<div class="card specimen bn-plate">
+<div class="bn-plate-head">
+<div class="bn-kicker">SPATIAL DROPOUT2D (P = 0.1) · BOTTLENECK 256 × 8 × 8</div>
+<div class="bn-sub">Whole-channel masking</div>
+</div>
+```{=html}
+<svg viewBox="0 0 544 164" style="width:100%;height:156px;display:block;" role="img" aria-label="Spatial Dropout2d at p=0.1 zeros entire 8x8 bottleneck feature maps during training and scales surviving channels by 1/(1-p)">
+  <defs>
+    <marker id="bn-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#4d7cff"/></marker>
+  </defs>
+
+  <!-- Left: Input 256 x 8 x 8 feature maps -->
+  <text x="104" y="13" fill="#8c8c8c" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle" letter-spacing="0.8">CONV 1 OUTPUT (256 CH)</text>
+
+  <!-- 4 representative 8x8 channel cards on left -->
+  <g>
+    <!-- ch 0 -->
+    <rect x="10" y="24" width="42" height="94" fill="#0d1e42" stroke="#4d7cff" stroke-width="1.3"/>
+    <g stroke="#284c96" stroke-width="0.6" opacity="0.7">
+      <line x1="20" y1="24" x2="20" y2="118"/><line x1="31" y1="24" x2="31" y2="118"/><line x1="42" y1="24" x2="42" y2="118"/>
+      <line x1="10" y1="47" x2="52" y2="47"/><line x1="10" y1="71" x2="52" y2="71"/><line x1="10" y1="95" x2="52" y2="95"/>
+    </g>
+    <text x="31" y="75" fill="#ffffff" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">ch 0</text>
+
+    <!-- ch 1 -->
+    <rect x="60" y="24" width="42" height="94" fill="#0d1e42" stroke="#4d7cff" stroke-width="1.3"/>
+    <g stroke="#284c96" stroke-width="0.6" opacity="0.7">
+      <line x1="70" y1="24" x2="70" y2="118"/><line x1="81" y1="24" x2="81" y2="118"/><line x1="92" y1="24" x2="92" y2="118"/>
+      <line x1="60" y1="47" x2="102" y2="47"/><line x1="60" y1="71" x2="102" y2="71"/><line x1="60" y1="95" x2="102" y2="95"/>
+    </g>
+    <text x="81" y="75" fill="#ffffff" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">ch 1</text>
+
+    <!-- ch 2 -->
+    <rect x="110" y="24" width="42" height="94" fill="#0d1e42" stroke="#4d7cff" stroke-width="1.3"/>
+    <g stroke="#284c96" stroke-width="0.6" opacity="0.7">
+      <line x1="120" y1="24" x2="120" y2="118"/><line x1="131" y1="24" x2="131" y2="118"/><line x1="142" y1="24" x2="142" y2="118"/>
+      <line x1="110" y1="47" x2="152" y2="47"/><line x1="110" y1="71" x2="152" y2="71"/><line x1="110" y1="95" x2="152" y2="95"/>
+    </g>
+    <text x="131" y="75" fill="#ffffff" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">ch 2</text>
+
+    <!-- ellipsis + ch 255 -->
+    <text x="160" y="75" fill="#6e6e6e" font-size="12" font-family="PT Mono, monospace" text-anchor="middle">…</text>
+    <rect x="168" y="24" width="42" height="94" fill="#0d1e42" stroke="#4d7cff" stroke-width="1.3"/>
+    <text x="189" y="75" fill="#ffffff" font-size="10" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">255</text>
+  </g>
+  <text x="110" y="136" fill="#8c8c8c" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">each map is 8 × 8</text>
+
+  <!-- Center Arrow -->
+  <line x1="220" y1="71" x2="310" y2="71" stroke="#4d7cff" stroke-width="1.8" marker-end="url(#bn-arr)"/>
+  <text x="265" y="59" fill="#ffffff" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">Dropout2d(0.1)</text>
+  <text x="265" y="88" fill="#4d7cff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">m_c ~ Bern(0.9)</text>
+  <text x="265" y="103" fill="#8c8c8c" font-size="9.2" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">per channel</text>
+
+  <!-- Right: Masked output during model.train() -->
+  <text x="430" y="13" fill="#4d7cff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle" letter-spacing="0.8">DURING MODEL.TRAIN()</text>
+
+  <g>
+    <!-- ch 0 kept & scaled -->
+    <rect x="322" y="24" width="42" height="94" fill="#132c61" stroke="#4d7cff" stroke-width="1.4"/>
+    <text x="343" y="68" fill="#ffffff" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">ch 0</text>
+    <text x="343" y="86" fill="#4d7cff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">×1.11</text>
+
+    <!-- ch 1 DROPPED (ALL ZERO) -->
+    <rect x="372" y="24" width="42" height="94" fill="#1c0b0a" stroke="#e05247" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="393" y="66" fill="#e05247" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">ALL</text>
+    <text x="393" y="82" fill="#e05247" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">ZERO</text>
+
+    <!-- ch 2 kept & scaled -->
+    <rect x="422" y="24" width="42" height="94" fill="#132c61" stroke="#4d7cff" stroke-width="1.4"/>
+    <text x="443" y="68" fill="#ffffff" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">ch 2</text>
+    <text x="443" y="86" fill="#4d7cff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">×1.11</text>
+
+    <text x="472" y="75" fill="#6e6e6e" font-size="12" font-family="PT Mono, monospace" text-anchor="middle">…</text>
+
+    <!-- ch 255 kept & scaled -->
+    <rect x="480" y="24" width="42" height="94" fill="#132c61" stroke="#4d7cff" stroke-width="1.4"/>
+    <text x="501" y="68" fill="#ffffff" font-size="10" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">255</text>
+    <text x="501" y="86" fill="#4d7cff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">×1.11</text>
+  </g>
+  <text x="410" y="136" fill="#e05247" font-size="9.6" font-family="PT Mono, monospace" text-anchor="middle">~26 of 256 maps zeroed · survivors × 1/(1−p)</text>
+</svg>
+```
+<div class="bn-plate-foot"><div>Train: $y_c = \frac{m_c}{1-p}\,x_c$</div><div>Eval: $y_c = x_c$ (disabled, deterministic)</div></div>
+</div>
+
+<div class="bn-code">
+<div class="bn-code-head"><div class="bn-kicker">TRAIN.PY · MODEL CONSTRUCTION</div><div class="bn-sub">Dropout applied only at bottleneck</div></div>
+
+```python
+FEATURES = (16, 32, 64, 128)
+DROPOUT  = 0.1
+
+device = select_device()
+model = UNet(
+    in_channels=len(mod_indices),
+    out_channels=1,
+    features=FEATURES,
+    dropout=DROPOUT,      # bottleneck DoubleConv only
+).to(device)
+```
+</div>
+</div>
+
+<div class="bn-bottom-pair">
+<div>
+<h3>How spatial <code>Dropout2d</code> regularizes</h3>
+<p><code>Dropout2d(0.1)</code> zeros <em>entire 8 × 8 feature maps</em> (~26 of 256 channels per step), forcing surviving channels to learn independent semantic cues. Active strictly during <code>model.train()</code>, scaling survivors by $\frac{1}{1-p}$ keeps <code>model.eval()</code> unbiased and deterministic.</p>
+</div>
+<div>
+<h3>Why place <code>Dropout2d</code> only at the bottleneck?</h3>
+<p>The bottleneck holds <em>885,760 parameters (45.6% of the entire U-Net)</em> on tiny <code>8 × 8</code> grids — the primary overfitting risk across 100 training patients — while shallow encoder stages stay noise-free to pass crisp tumor borders across the four skip bridges.</p>
+</div>
+</div>
+
+::: {.choice}
+**Compact capacity (`unet.py`)** Widths `(16, 32, 64, 128)` keep all five runs fast on Apple Silicon MPS (`1.94M` params vs. `7.76M` at double width), each initialized fresh from `SEED = 42`.
+:::
+
+## The 1 × 1 output head: from *16 features* to *pixel logits* {#head-params data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="04 / 1×1 output head"}
+
+At Decoder 1 (`128 × 128`), every pixel holds a 16-D learned feature vector — `self.final_conv` collapses it linearly into one raw tumor *logit*.
+
+<div class="hd-top-pair">
+<div class="eq-box hd-proj-card">
+<div class="hd-card-head"><div class="hd-kicker">1 × 1 PIXELWISE PROJECTION · NN.CONV2D(16, 1, 1)</div><div class="hd-sub">17 weights · no spatial mixing</div></div>
+```{=html}
+<svg viewBox="0 0 544 134" style="width:100%;height:130px;display:block;" role="img" aria-label="16 by 128 by 128 Decoder 1 feature stack projects one 16-dimensional pixel column at (y, x) via 16 weights plus bias into a single scalar logit z(y, x) on the 1 by 128 by 128 output map">
+  <defs>
+    <marker id="hd-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#4d7cff"/></marker>
+  </defs>
+
+  <!-- Left: 16 x 128 x 128 Decoder 1 stack -->
+  <g stroke="#5e8aff" stroke-width="1.15">
+    <rect x="48" y="8" width="84" height="84" fill="#162645"/>
+    <rect x="42" y="12" width="84" height="84" fill="#192c50"/>
+    <rect x="36" y="16" width="84" height="84" fill="#1c325b"/>
+    <rect x="30" y="20" width="84" height="84" fill="#203967"/>
+    <rect x="24" y="24" width="84" height="84" fill="#24427a"/>
+  </g>
+  <!-- Highlighted 1x1 pixel column piercing all 16 channels -->
+  <line x1="62" y1="62" x2="86" y2="46" stroke="#ffffff" stroke-width="1.6" stroke-dasharray="3 2"/>
+  <rect x="57" y="57" width="11" height="11" fill="#ffffff" stroke="#002fa7" stroke-width="1.4"/>
+  <text x="72" y="124" fill="#ffffff" font-size="11.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">16 × 128 × 128</text>
+
+  <!-- Arrow 1: extract 16-D vector -->
+  <line x1="138" y1="58" x2="182" y2="58" stroke="#4d7cff" stroke-width="1.6" marker-end="url(#hd-arr)"/>
+  <text x="160" y="48" fill="#8c8c8c" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">at (y,x)</text>
+
+  <!-- Center: 16-D pixel vector dot w + b -->
+  <rect x="190" y="16" width="128" height="84" fill="#111111" stroke="#3c3c3c" stroke-width="1.2"/>
+  <text x="254" y="36" fill="#4d7cff" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">f(y,x) ∈ ℝ¹⁶</text>
+  <line x1="204" y1="45" x2="304" y2="45" stroke="#2a2a2a" stroke-width="1"/>
+  <text x="254" y="64" fill="#ffffff" font-size="12" font-family="PT Mono, monospace" text-anchor="middle">w · f(y,x) + b</text>
+  <text x="254" y="84" fill="#8c8c8c" font-size="10" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">16 weights + 1 bias</text>
+  <text x="254" y="124" fill="#8c8c8c" font-size="10.5" font-family="PT Mono, monospace" text-anchor="middle">shared across pixels</text>
+
+  <!-- Arrow 2: scalar logit -->
+  <line x1="326" y1="58" x2="376" y2="58" stroke="#4d7cff" stroke-width="1.6" marker-end="url(#hd-arr)"/>
+  <text x="351" y="48" fill="#4d7cff" font-size="10.5" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">z(y,x)</text>
+
+  <!-- Right: 1 x 128 x 128 single logit map -->
+  <rect x="394" y="16" width="88" height="88" fill="#2b1212" stroke="#4d7cff" stroke-width="1.6"/>
+  <!-- Stylized glowing tumor logit region -->
+  <ellipse cx="428" cy="58" rx="17" ry="24" fill="rgba(77,124,255,0.65)" stroke="#ffffff" stroke-width="1"/>
+  <rect x="424" y="54" width="9" height="9" fill="#ffffff" stroke="#002fa7" stroke-width="1.2"/>
+  <text x="438" y="124" fill="#4d7cff" font-size="11.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">1 × 128 × 128</text>
+</svg>
+```
+<div class="hd-proj-eq">$$z(y, x) = \sum_{c=1}^{16} w_c\, f_c(y, x) + b \;\in\; (-\infty, +\infty)$$</div>
+</div>
+
+<div class="card specimen hd-out-card">
+<div class="hd-card-head"><div class="hd-kicker">ACTUAL U-NET OUTPUT · BRATS_263 RAW LOGITS</div><div class="hd-sub">return self.final_conv(x)</div></div>
+<div class="hd-out-body">
+<div class="hd-out-img">
+<img src="../../_figures/unet_stages/logits.png" alt="Real BRATS_263 raw logit map from self.final_conv(x): red negative healthy brain, black zero boundary, Klein Blue to white positive tumor">
+</div>
+<div class="hd-out-meta">
+<div class="hd-legend-item"><div class="hd-sw is-pos"></div><div><b>$z(y, x) > 0$</b><span>tumor evidence</span></div></div>
+<div class="hd-legend-item"><div class="hd-sw is-zero"></div><div><b>$z(y, x) = 0$</b><span>decision boundary</span></div></div>
+<div class="hd-legend-item"><div class="hd-sw is-neg"></div><div><b>$z(y, x) < 0$</b><span>healthy / background</span></div></div>
+<div class="hd-handoff"><b>U-Net forward ends here</b><span>Next (Ch. IV): $\sigma(z)$, loss $\mathcal{L}(\hat{y}, y)$, &amp; backprop</span></div>
+</div>
+</div>
+</div>
+</div>
+
+<div class="hd-bottom-pair">
+<div>
+<h3>Per-pixel linear readout (<code>17</code> parameters)</h3>
+<p>Because Decoder 1 already combines global context and crisp skip edges in every pixel's 16-D vector, a <code>1 × 1</code> dot product needs no spatial neighborhood — and extending to 4-class BraTS subregions only changes <code>out_channels=4</code> (<em>68</em> parameters).</p>
+</div>
+<div>
+<h3>Why stop at raw logits (not probabilities)?</h3>
+<p><code>UNet.forward()</code> deliberately outputs unconstrained scores $z \in (-\infty, +\infty)$ rather than applying sigmoid. Decoupling architecture from thresholding lets PyTorch run numerically stable <code>BCEWithLogitsLoss</code> in Chapter IV.</p>
+</div>
+</div>
+
+::: {.choice}
+**One layer left to verify (`unet.py`)** The forward pass ends at `final_conv` (17 params) — next, inspect the complete 32-operation tensor and parameter ledger across the entire U-Net.
+:::
+
+## Complete U-Net ledger: *all 32 operations and 1.94M parameters* {#unet-ledger data-chapter="III — The complete U-Net architecture" data-part="III" data-topic="05 / Complete 32-op ledger"}
+
+Filter by stage (`0`–`4`), hover any *Skip* bridge to link encoder and decoder rows, or toggle bimodal vs. unimodal input channels.
+
+```{=html}
+<div id="lab-ledger" class="lab-shell ledger-shell">
+  <div class="ledger-bar">
+    <div class="lab-btn-row ledger-tabs" role="tablist" aria-label="Filter U-Net operations by stage">
+      <button type="button" class="lab-btn active" data-ledger-tab="all">All 32</button>
+      <button type="button" class="lab-btn" data-ledger-tab="enc">1 · Encoder (12)</button>
+      <button type="button" class="lab-btn" data-ledger-tab="bot">2 · Bottleneck (3)</button>
+      <button type="button" class="lab-btn" data-ledger-tab="dec1">3 · Dec 4–3 (8)</button>
+      <button type="button" class="lab-btn" data-ledger-tab="dec2">4 · Dec 2–1 &amp; Head (9)</button>
+    </div>
+    <div class="lab-btn-row ledger-ch-toggle" role="group" aria-label="Input MRI channel count">
+      <button type="button" class="lab-btn active" data-ledger-ch="2">FLAIR + T1gd (2 ch)</button>
+      <button type="button" class="lab-btn" data-ledger-ch="1">FLAIR only (1 ch)</button>
+    </div>
+  </div>
+
+  <div class="ledger-budget" aria-label="Trainable parameter budget by U-Net phase">
+    <button type="button" class="lb-seg is-enc" data-ledger-jump="enc" style="width:15.13%;" title="Filter to Encoder (15.1%)"><span>Enc 15.1%</span></button>
+    <button type="button" class="lb-seg is-bot" data-ledger-jump="bot" style="width:45.60%;" title="Filter to Bottleneck (45.6%)"><span>Bottleneck 45.6% · 885,760 params</span></button>
+    <button type="button" class="lb-seg is-dec1" data-ledger-jump="dec1" style="width:36.95%;" title="Filter to Dec 4–3 (37.0%)"><span>Dec 4–3 · 37.0%</span></button>
+    <button type="button" class="lb-seg is-dec2" data-ledger-jump="dec2" style="width:2.32%;" title="Filter to Dec 2–1 &amp; Head (2.3%)"></button>
+  </div>
+
+  <div class="ledger-scroll" data-role="ledger-scroll">
+    <table class="ledger-table">
+      <thead>
+        <tr>
+          <th class="col-op">Stage / Op</th>
+          <th class="col-in">Input (B, C, H, W)</th>
+          <th class="col-wt">Weight tensor</th>
+          <th class="col-w num">Weights (+ bias)</th>
+          <th class="col-bn num">BN <span style="text-transform:none;">(γ, β)</span></th>
+          <th class="col-out">Output (B, C, H, W)</th>
+        </tr>
+      </thead>
+      <tbody data-role="ledger-body"></tbody>
+    </table>
+  </div>
+
+  <div class="ledger-total-bar" data-role="ledger-foot"></div>
+
+  <div class="ledger-footnote">
+    <span>* PyTorch <code>ConvTranspose2d</code> stores weights as <code>(C_in, C_out, 2, 2)</code>; <code>Conv2d</code> uses <code>(C_out, C_in, k, k)</code>.</span>
+    <span data-role="ledger-hint">Keys 0–4 filter stages · hover Skip 1–4 to pair</span>
+  </div>
+</div>
+```
+
+::: {.choice}
+**Architecture complete → Chapter IV** Every trainable weight is accounted for: going from 1-ch FLAIR to 2-ch *FLAIR + T1gd* adds just `+144` weights (`+0.007%`) in `Enc 1 · Conv 1`. Next: logits, losses, and backpropagation.
+:::

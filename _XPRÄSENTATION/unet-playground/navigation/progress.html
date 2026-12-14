@@ -1,0 +1,125 @@
+<script>
+(() => {
+  function mountNav() {
+    const deck = window.Reveal;
+    if (!deck) return;
+    function install() {
+      const root = deck.getRevealElement();
+      const talk = root.querySelector(":scope > .progress");
+      if (!talk || root.querySelector(":scope > .chapter-meter")) return;
+
+      const chapter = document.createElement("div");
+      chapter.className = "chapter-meter";
+      chapter.setAttribute("role", "progressbar");
+      chapter.setAttribute("aria-label", "Within-chapter progress");
+      chapter.setAttribute("aria-valuemin", "0");
+      const fill = document.createElement("span");
+      chapter.append(fill);
+      root.append(chapter);
+
+      const mapBtn = document.createElement("button");
+      mapBtn.type = "button";
+      mapBtn.className = "map-jump-btn is-hidden";
+      mapBtn.textContent = "INDEX [M]";
+      mapBtn.title = "Return to Pipeline Index (press M)";
+
+      function jumpToMap() {
+        const menuPlugin = deck.getPlugin && deck.getPlugin("menu");
+        if (menuPlugin && typeof menuPlugin.closeMenu === "function") {
+          try { menuPlugin.closeMenu(); } catch (_) {}
+        }
+        const mapSlide = document.getElementById("map");
+        if (mapSlide) {
+          const idx = deck.getIndices(mapSlide);
+          deck.slide(idx.h, idx.v || 0);
+        }
+      }
+
+      mapBtn.addEventListener("click", () => {
+        mapBtn.blur();
+        jumpToMap();
+      });
+      root.append(mapBtn);
+
+      function positionMapBtn() {
+        const slidesEl = root.querySelector(".slides");
+        if (!slidesEl) return;
+        const rootRect = root.getBoundingClientRect();
+        const slidesRect = slidesEl.getBoundingClientRect();
+        const scale = (typeof deck.getScale === "function" ? deck.getScale() : 1) || 1;
+        const topPx = Math.max(8, (slidesRect.top - rootRect.top) + 16 * scale);
+        const rightPx = Math.max(12, (rootRect.right - slidesRect.right) + 58 * scale);
+        mapBtn.style.top = topPx.toFixed(1) + "px";
+        mapBtn.style.right = rightPx.toFixed(1) + "px";
+        mapBtn.style.transformOrigin = "top right";
+        mapBtn.style.transform = scale !== 1 ? `scale(${scale.toFixed(4)})` : "";
+      }
+
+      talk.setAttribute("role", "progressbar");
+      talk.setAttribute("aria-label", "Overall presentation progress");
+      talk.setAttribute("aria-valuemin", "0");
+      talk.setAttribute("aria-valuemax", "100");
+
+      function update() {
+        const slide = deck.getCurrentSlide();
+        if (!slide) return;
+        const slides = deck.getSlides();
+        const part = slide.dataset.part;
+        const members = part ? slides.filter(s => s.dataset.part === part) : [];
+        const current = members.indexOf(slide) + 1;
+        const label = members.length
+          ? "Chapter " + part + ", slide " + current + " of " + members.length
+          : "Overview";
+        fill.style.transform = "scaleX(" + (members.length ? current / members.length : 0) + ")";
+        chapter.setAttribute("aria-valuemax", String(members.length || 1));
+        chapter.setAttribute("aria-valuenow", String(current));
+        chapter.setAttribute("aria-valuetext", label);
+        const percent = Math.round(deck.getProgress() * 100);
+        talk.setAttribute("aria-valuenow", String(percent));
+        talk.title = "Slide " + (slides.indexOf(slide) + 1) + "/" + slides.length + " · " + label;
+
+        const hideBtn = slide.classList.contains("cover") || slide.id === "map";
+        mapBtn.classList.toggle("is-hidden", hideBtn);
+        positionMapBtn();
+      }
+
+      // Capture-phase listener intercepts M/m before Quarto's RevealMenu plugin sees it
+      window.addEventListener("keydown", (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "textarea" || tag === "select") return;
+        if ((e.key === "m" || e.key === "M") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          jumpToMap();
+        }
+      }, true);
+
+      // Release focus from range sliders after pointer drag so ArrowLeft/ArrowRight still navigate slides
+      const blurSlider = (e) => {
+        const el = e.target;
+        if (el && el.tagName === "INPUT" && el.type === "range") {
+          setTimeout(() => el.blur(), 0);
+        }
+      };
+      document.addEventListener("pointerup", blurSlider, true);
+      document.addEventListener("touchend", blurSlider, true);
+      document.addEventListener("change", blurSlider, true);
+
+      window.addEventListener("resize", positionMapBtn);
+      deck.on("resize", positionMapBtn);
+      deck.on("slidechanged", update);
+      deck.on("fragmentshown", update);
+      deck.on("fragmenthidden", update);
+      update();
+    }
+    if (deck.isReady()) install();
+    else deck.on("ready", install);
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountNav, { once: true });
+  } else {
+    mountNav();
+  }
+})();
+</script>

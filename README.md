@@ -1,12 +1,32 @@
-# Whole-tumor segmentation with a 2D U-Net
+# Whole-tumor segmentation with a compact 2D U-Net
 
-> **Interactive presentation (GitHub Pages):** [Open the full interactive deck](https://simonhajnylavalle.github.io/brain-tumor-segmentation/) — includes interactive convolution, U-Net, and 32-op parameter ledger inspectors plus a WebGL 3D BraTS tumor viewer (press `M` for the slide index).
+[Interactive presentation](https://simonhajnylavalle.github.io/brain-tumor-segmentation/) · [Quarto source](_XPRÄSENTATION/unet-playground/README.md) · [Figure sources](_figures/README.md) · [Experiment records](_runs/)
 
-The network outlines a brain tumor on axial MRI. It learns from shuffled 2D **slices**. Evaluation puts the predictions back in slice order and scores each **patient**.
+The U-Net learns to outline a tumor on individual axial MRI slices. For evaluation, we put the slices back in order and measure how closely the predicted volume overlaps the expert annotation. Each patient contributes one Dice score. A score of 1 means perfect overlap.
 
-## Read one run in execution order
+**Start with [`train.py`](train.py#L67)** to follow one batch. [`dataset.py`](dataset.py#L144) supplies the MRI and mask, [`unet.py`](unet.py#L81) predicts a score for each pixel, and [`losses.py`](losses.py#L52) compares those scores with the mask. Control returns to `train.py` to update the weights.
 
-Start at the top of [train.py](train.py). The run settings define the experiment. Below them, `main()` alternates training and validation, then tests the selected model.
+## Five completed experiments
+
+All five runs used the same compact 2D U-Net and [patient split](splits_150_seed42.json) of 100 training, 25 validation and 25 test patients. The best mean validation Dice determined the checkpoint for each run. The table links to the held-out scores.
+
+| MRI input | Training loss | Mean 3D Dice | Small-tumor Dice | Test scores |
+| --- | --- | ---: | ---: | --- |
+| T1gd | BCE + Soft Dice | 0.6459 | 0.5567 | [25 patients](_runs/t1gd_bce_dice/test_metrics.json) |
+| FLAIR | BCE + Soft Dice | 0.8048 | 0.7856 | [25 patients](_runs/flair_bce_dice/test_metrics.json) |
+| FLAIR + T1gd | BCE + Soft Dice | 0.8330 | 0.7883 | [25 patients](_runs/flair_t1gd_bce_dice/test_metrics.json) |
+| FLAIR + T1gd | BCE | 0.8171 | 0.7677 | [25 patients](_runs/flair_t1gd_bce/test_metrics.json) |
+| FLAIR + T1gd | Soft Dice | **0.8392** | **0.7969** | [25 patients](_runs/flair_t1gd_dice/test_metrics.json) |
+
+**RQ1 — Which MRI inputs help?** With binary cross-entropy (BCE) plus Soft Dice fixed, combining FLAIR and contrast-enhanced T1 (T1gd) improved mean Dice by 2.82 percentage points over FLAIR alone.
+
+**RQ2 — Which loss helps?** With both inputs fixed, Soft Dice scored 2.21 points above BCE and 0.62 points above the combined loss on this test split. The combined loss led on validation. One split and one seed provide limited evidence for ranking the two Dice-based losses.
+
+Each [run folder](_runs/) contains `config.json`, `history.json` and `test_metrics.json`. The small-tumor group includes cases at or below the test median of 19,109 annotated voxels on the model grid. Raw scans, preprocessing caches and trained weights stay local.
+
+## Follow one patient through the code
+
+Start in [train.py](train.py#L85). The settings at the top define one experiment. In [the epoch loop](train.py#L178), `main()` calls [`train_one_epoch()`](train.py#L67) and then [`evaluate_patients()`](evaluation.py#L73). The steps below trace how an MRI becomes a training example and how the model is scored.
 
 ### 1. Prepare the patients
 
@@ -29,16 +49,16 @@ Both `preprocess_patient()` and the slice dataset live in [dataset.py](dataset.p
 
 | Line in `train_one_epoch()` | Where it goes and what comes back |
 | --- | --- |
-| `for images, masks in batches` | The data loader calls `__getitem__` and stacks the image–mask pairs. [dataset.py](dataset.py) |
-| `logits = model(images.to(device))` | Calls `UNet.forward()`. The encoder uses convolution, batch normalization, ReLU, and pooling. The decoder upsamples and joins features from matching encoder layers via skip connections. A 1 × 1 convolution returns one raw score (logit) per pixel. [unet.py](unet.py) |
-| `loss = criterion(logits, masks.to(device))` | The chosen loss returns one number. Binary cross-entropy (BCE) measures pixelwise error. Soft Dice measures foreground overlap across the batch. [losses.py](losses.py) |
-| `loss.backward()` then `optimizer.step()` | Back in the training loop, PyTorch computes gradients and AdamW updates the weights. [train.py](train.py) |
+| `for images, masks in batches` | The data loader calls `__getitem__` and stacks the image–mask pairs. [dataset.py](dataset.py#L144) |
+| `logits = model(images.to(device))` | Calls `UNet.forward()`. The encoder uses convolution, batch normalization, ReLU, and pooling. The decoder upsamples and joins features from matching encoder layers via skip connections. A 1 × 1 convolution returns one raw score (logit) per pixel. [unet.py](unet.py#L81) |
+| `loss = criterion(logits, masks.to(device))` | The chosen loss returns one number. Binary cross-entropy (BCE) measures pixelwise error. Soft Dice measures foreground overlap across the batch. [losses.py](losses.py#L52) |
+| `loss.backward()` then `optimizer.step()` | Back in the training loop, PyTorch computes gradients and AdamW updates the weights. [train.py](train.py#L76) |
 
 ### 4. Score and inspect the model
 
-`evaluate_patients()` passes each patient's full retained slice stack through the model, computes patient-level loss, applies sigmoid and a threshold, and measures 3D overlap (Dice) per patient. After each epoch, `train.py` keeps the checkpoint with the highest mean validation Dice, then tests that checkpoint once. [evaluation.py](evaluation.py)
+`evaluate_patients()` passes each patient's full retained slice stack through the model, computes patient-level loss, applies sigmoid and a threshold, and measures 3D overlap (Dice) per patient. After each epoch, the validation score returns to `train.py`, which saves the weights if mean Dice improves. [After training](train.py#L222), it reloads the best weights and evaluates the held-out test patients once. [evaluation.py](evaluation.py)
 
-`save_training_curves()` turns the epoch history into a figure. The same module provides `explore`, `predict`, and `compare` commands for inspecting scans and predictions. [visualize.py](visualize.py)
+`save_training_curves()` turns the epoch history into a figure. The same module provides `explore`, `predict`, and `compare` for inspecting scans and predictions. The optional `gallery` command writes diagnostic plots to `_exports/gallery/`. [visualize.py](visualize.py)
 
 ## Which parameters are chosen manually?
 
@@ -52,32 +72,22 @@ Edit the settings at the top of [train.py](train.py). For RQ1, change only `MODA
 | Model and prediction | `FEATURES = (16, 32, 64, 128)`, `DROPOUT = 0.1` at the bottleneck, `THRESHOLD = 0.5` |
 | Training | `EPOCHS = 15`, `BATCH_SIZE = 32`, `LEARNING_RATE = 0.001`, `WEIGHT_DECAY = 1e-4` |
 
-**Fixed in code.** Training uses AdamW and a cosine learning-rate schedule. The combined loss weights BCE and Soft Dice equally. Horizontal flip, vertical flip, and intensity jitter each have an independent 50% chance. Jitter scales each channel by 0.9–1.1 and adds an offset from −0.1 to 0.1.
+**Fixed in code.** Training uses AdamW and a cosine learning-rate schedule. The combined loss adds BCE and Soft Dice with weight 1 each. Horizontal flip, vertical flip, and intensity jitter each have an independent 50% chance. Jitter scales each channel by 0.9–1.1 and adds an offset from −0.1 to 0.1.
 
 **Computed or learned.** Each scan supplies its normalization statistics. Training learns the U-Net weights. The small-tumor cutoff is the median annotated tumor voxel count in the evaluated split.
 
 ## Run the experiment
 
-Set `DATA_ROOT` in `train.py` to the local MSD dataset folder, then run from the project directory.
+The default `DATA_ROOT = "_datasets"` expects `imagesTr/`, `labelsTr/` and `dataset.json` in that folder. Supply the original MSD Task01 data locally. To train a new model, run from the project directory.
 
 ```bash
 python3 -m pip install torch numpy nibabel tqdm matplotlib
 python3 train.py
 ```
 
-The default output folder is `runs/<modalities>__<loss>/`. Set `RUN_NAME` to keep a second run of the same condition. Each folder contains the settings used (`config.json`), `history.json`, `curves.png`, `best_model.pt`, and `test_metrics.json`. The metrics include Dice, IoU, precision, recall, and recall within each expert tissue label.
+New runs default to `_runs/<modalities>__<loss>/` with two underscores before the loss. The five original folders use one, for example `_runs/flair_t1gd_bce_dice/`. Set a unique `RUN_NAME` to keep a second run of the same condition. Each new local run saves the settings used (`config.json`), `history.json`, `curves.png`, `best_model.pt`, and `test_metrics.json`. The metrics include Dice, IoU, precision, recall, and recall within each expert tissue label.
 
-<details>
-<summary>Five reported runs on the same 25 test patients</summary>
+## Presentation and future work
 
-RQ1 varies the MRI inputs with BCE + Soft Dice fixed. RQ2 varies the loss with FLAIR + T1gd fixed. Both use the middle row as their shared condition.
-
-| MRI input | Loss | Mean patient Dice | Small-tumor Dice |
-| --- | --- | ---: | ---: |
-| T1gd | BCE + Soft Dice | 0.6459 | 0.5567 |
-| FLAIR | BCE + Soft Dice | 0.8048 | 0.7856 |
-| FLAIR + T1gd | BCE + Soft Dice | 0.8330 | 0.7883 |
-| FLAIR + T1gd | BCE | 0.8171 | 0.7677 |
-| FLAIR + T1gd | Soft Dice | 0.8392 | 0.7969 |
-
-</details>
+- **Presentation.** Open the [live slides](https://simonhajnylavalle.github.io/brain-tumor-segmentation/) or open [`docs/index.html`](docs/index.html) locally in a browser. Press **M** for the index. The [figure guide](_figures/README.md) traces the 38 images to their inputs, code and checkpoints.
+- **Planned nnU-Net comparison.** The [separate extension](_nnunet_benchmark/README.md) contains data preparation, a Colab notebook and comparison code for RQ1. **The nnU-Net benchmark has not been run.** All reported scores come from the compact 2D U-Net.
