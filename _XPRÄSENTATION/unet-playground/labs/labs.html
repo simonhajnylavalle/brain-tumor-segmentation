@@ -2,7 +2,7 @@
 <script>
 (() => {
   /* =========================================================================
-     Interactive Micro-Labs Engine (100% Offline, Powered by Real BraTS Data)
+     Offline MRI labs and worked gradient examples
      ========================================================================= */
 
   // ---------- LAB 1: 3x3 Convolution Kernel Explorer (Ch II.01) ----------
@@ -614,7 +614,96 @@
     render();
   }
 
+  // The same illustrative filter is used in both gradient examples.
+  function initGradientLabs() {
+    const chain = document.getElementById("chain-rule");
+    const conv = document.getElementById("conv-slope");
+    if (!chain || !conv) return;
+
+    const input = [0, 0, 3, 0,  1, 2, 1, 0,  0, 0, 0, 0];
+    const filter = [0, 0.5, 0,  -1, 0.5, 0,  0, 0, 0];
+    const slider = chain.querySelector("#pixel-weight");
+    const part = name => chain.querySelector('[data-bp="' + name + '"]');
+    const number = (value, digits) => value.toFixed(digits).replace("-", "−");
+    const logit = w => input[5] * w - 1;
+    const loss = w => Math.log1p(Math.exp(-logit(w))); // BCE for y = 1
+    const xy = (w, l) => (125 + 170 * w) + "," + (180 - 71 * l);
+    const curve = Array.from({length: 201}, (_, i) => {
+      const w = (i - 50) / 100;
+      return xy(w, loss(w));
+    });
+    part("curve").setAttribute("d", "M" + curve.join(" L"));
+
+    function drawSlope() {
+      const w = slider.valueAsNumber;
+      const p = 1 / (1 + Math.exp(-logit(w)));
+      const slope = (p - 1) * input[5];
+      const [cx, cy] = xy(w, loss(w)).split(",");
+      const point = part("point");
+      point.setAttribute("cx", cx);
+      point.setAttribute("cy", cy);
+      part("guide").setAttribute("d", "M" + cx + ",180 V" + cy);
+      const tangentAt = x => xy(x, loss(w) + slope * (x - w));
+      part("tangent").setAttribute("d", "M" + tangentAt(w - 0.55) + " L" + tangentAt(w + 0.55));
+      const values = {
+        w: number(w, 2), z: number(logit(w), 2), p: number(p, 3), loss: number(loss(w), 3),
+        delta: number(p - 1, 3), grad: number(slope, 3), slope: number(slope, 3),
+        dp: number(-1 / p, 3), dz: number(p * (1 - p), 3), result: number(p - 1, 3),
+        estimate: number(0.01 * slope, 5), actual: number(loss(w + 0.01) - loss(w), 5)
+      };
+      for (const [key, value] of Object.entries(values)) part(key).textContent = value;
+    }
+    slider.addEventListener("input", drawSlope);
+    const detail = chain.querySelector("#slope-detail");
+    function showDerivation(open) {
+      part("graph").hidden = open;
+      detail.hidden = !open;
+      part("switch").textContent = open ? "Show curve" : "Show derivation";
+      part("switch").setAttribute("aria-expanded", String(open));
+    }
+    part("switch").addEventListener("click", () => showDerivation(detail.hidden));
+    part("reset").addEventListener("click", () => {
+      showDerivation(false);
+      slider.value = filter[4];
+      drawSlope();
+    });
+    drawSlope();
+
+    // A and B are adjacent valid windows. Lock either the center coefficient
+    // or a single feature at row 1, column 1 as the window moves.
+    const choices = conv.querySelectorAll("button[data-path]");
+    function cells(grid, values, selected, offset) {
+      const nodes = values.map((value, i) => {
+        const cell = document.createElement("span");
+        cell.textContent = String(value).replace("-", "−");
+        if (i === selected) cell.classList.add("traced");
+        if (offset !== undefined && (i % 4 < offset || i % 4 >= offset + 3)) {
+          cell.classList.add("outside");
+        }
+        return cell;
+      });
+      grid.replaceChildren(...nodes);
+    }
+    function trace(path) {
+      const weight = path === "weight";
+      choices.forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.path === path)));
+      for (const panel of conv.querySelectorAll("[data-window]")) {
+        const offset = Number(panel.dataset.window);
+        const xi = weight ? 5 + offset : 5;
+        const wi = weight ? 4 : 4 - offset;
+        cells(panel.querySelector('[data-grid="input"]'), input, xi, offset);
+        cells(panel.querySelector('[data-grid="filter"]'), filter, wi);
+        panel.querySelector("[data-caption]").textContent = weight
+          ? "Center weight w = 0.5 multiplies input " + input[xi] + "."
+          : "Input x = 2 multiplies weight " + String(filter[wi]).replace("-", "−") + ".";
+      }
+    }
+    choices.forEach(btn => btn.addEventListener("click", () => trace(btn.dataset.path)));
+    trace("weight");
+  }
+
   function bootAll() {
+    initGradientLabs();
     initConvLab();
     initRFLab();
     initUNetLab();

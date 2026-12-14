@@ -44,9 +44,34 @@ The deck reads these PNGs directly. [generate_assets.py](../_XPRÄSENTATION/unet
 - `build_interactive_lab_data()` writes the 9×9 FLAIR patch, inspector metadata and precomputed threshold examples to [lab_data.js](../_XPRÄSENTATION/unet-playground/labs/lab_data.js). The stage descriptions are authored teaching notes.
 - [generate_viewer.py](../_XPRÄSENTATION/unet-playground/scripts/generate_viewer.py) reconstructs the native FLAIR, expert labels and hybrid prediction for both 3D views. It verifies the cache against the original scan, scores the prediction and builds five meshes with VTK Surface Nets. The payload lives inside [viewer3d.html](../_XPRÄSENTATION/unet-playground/labs/viewer3d.html).
 
+## Worked examples
+
+The [dataset slide](https://simonhajnylavalle.github.io/brain-tumor-segmentation/#/target) reads the same voxel from the two original NIfTI arrays, before normalization, resizing or display rotation. In the channel order given by `dataset.json`, `raw_img[70, 110, 54, :]` is `(886, 931, 1418, 773)`. The corresponding `raw_lbl[70, 110, 54]` is 3, so the binary target is 1.
+
+The [one-pixel example](https://simonhajnylavalle.github.io/brain-tumor-segmentation/#/chain-rule) and [two windows](https://simonhajnylavalle.github.io/brain-tumor-segmentation/#/backprop-conv) use small illustrative values. [`initGradientLabs()`](../_XPRÄSENTATION/unet-playground/labs/labs.html) draws the loss curve and tracks the factors in each multiplication. This single-channel example feeds a filter directly into BCE to isolate the chain rule. The trained network uses a 1 × 1 output head after the decoder.
+
+To reproduce the arithmetic, run this in Python with PyTorch. Window A uses the first three columns. Window B uses the last three. The gradient of the mean loss includes a factor of ½.
+
+```python
+import torch
+from torch.nn import functional as F
+
+x = torch.tensor([[[[0., 0., 3., 0.], [1., 2., 1., 0.], [0., 0., 0., 0.]]]], requires_grad=True)
+w = torch.tensor([[[[0., .5, 0.], [-1., .5, 0.], [0., 0., 0.]]]], requires_grad=True)
+z = F.conv2d(x, w)
+losses = F.binary_cross_entropy_with_logits(z, torch.tensor([[[[1., 0.]]]]), reduction="none")
+grad_a, = torch.autograd.grad(losses[..., 0].sum(), w, retain_graph=True)
+losses.mean().backward()
+print(grad_a[0, 0, 1, 1].item())  # -1.0 for pixel A
+print(w.grad[0, 0, 1, 1].item())  # -0.25 for the shared weight
+print(x.grad[0, 0, 1, 1].item())  # -0.375 for the input value 2
+```
+
 ## The two closing slides
 
-[Why a 2D U-Net?](https://simonhajnylavalle.github.io/brain-tumor-segmentation/#/why-unet) holds the first layer's input and output dimensions fixed. The [first convolution](../unet.py#L23) learns `16 × 2 × 3 × 3 = 288` weights. Giving every position its own filters would require `128² × 288 = 4,718,592` weights. A fully connected layer would need `(2 × 128²) × (16 × 128²) = 8,589,934,592`. Only the shared convolution was trained. The small grids illustrate which positions use the same weights.
+[Why a 2D U-Net?](https://simonhajnylavalle.github.io/brain-tumor-segmentation/#/why-unet) follows [the actual model](../unet.py#L81). The second 3 × 3 convolution of each encoder block and the bottleneck maps C channels to C channels. Its multiply–accumulate count per slice is `9 × H × W × C²`. The spatial sides are 128, 64, 32, 16 and 8. The corresponding channel counts are 16, 32, 64, 128 and 256. Each of those five convolutions uses 37,748,736 multiply–accumulates. This count excludes other layers and memory transfers.
+
+For the theoretical receptive field, start with size 1 and spacing 1. Each 3 × 3 convolution adds twice the current spacing to the size. Each 2 × 2 pooling step adds the current spacing and then doubles it. This gives sizes 5, 14, 32, 68 and 140, including padding. The last decoder concatenates 16 channels from the first encoder block and 16 upsampled channels before applying its own two convolutions.
 
 [Limitations and next steps](https://simonhajnylavalle.github.io/brain-tumor-segmentation/#/takeaways) uses the paired difference between Soft Dice and hybrid. [`paired_interval()`](../_XPRÄSENTATION/unet-playground/scripts/verify_assets.py) matches the saved test scores by patient and takes 100,000 bootstrap samples of 25 patients with replacement (seed 42). The mean difference is +0.62 Dice percentage points. The 2.5th and 97.5th percentiles are −0.03 and +1.30 points. This measures patient sampling uncertainty for the two fitted models. It excludes variability across training seeds and splits.
 

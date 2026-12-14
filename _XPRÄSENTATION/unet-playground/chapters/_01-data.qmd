@@ -1,12 +1,20 @@
 ## *BraTS* dataset {#target data-chapter="I — Preprocessing & tensor organization" data-part="I" data-topic="01 / BraTS dataset"}
 
-::: {.dataset-pairs}
-**On disk (MSD)** 484 pairs `(imagesTr/ID.nii.gz, labelsTr/ID.nii.gz)` &nbsp;·&nbsp; 266 unlabeled scans `imagesTs/ID.nii.gz`
+Each labeled patient in MSD Task01 has **two aligned NIfTI files**. One voxel pairs four MRI intensities with one tissue label.
 
-**After loading** $\mathcal{D}_{\mathrm{tr}}=\{(X_i,Y_i)\}_{i=1}^{484}$ &nbsp;·&nbsp; $\mathcal{D}_{\mathrm{ts}}=\{X_j\}_{j=1}^{266}$ &nbsp;·&nbsp; $X \in \mathbb{R}^{240 \times 240 \times 155 \times 4}$ (4-channel MRI) &nbsp;·&nbsp; $Y \in \{0,1,2,3\}^{240 \times 240 \times 155}$ (labels)
+```{=html}
+<div class="voxel-record" role="table" aria-label="Two files for patient BRATS_263, sampled at the same position">
+  <div role="row"><span role="columnheader">On disk (MSD)</span><span role="columnheader">Array shape</span><span role="columnheader">Values per voxel</span><span role="columnheader">BRATS_263 · voxel (70, 110, 54)</span></div>
+  <div role="row"><b role="rowheader">MRI volume <em>X</em></b><span role="cell">(240, 240, 155, 4)</span><span role="cell">(FLAIR, T1w, T1gd, T2w)</span><span role="cell">(886, 931, 1418, 773)</span></div>
+  <div role="row"><b role="rowheader">Label volume <em>Y</em></b><span role="cell">(240, 240, 155)</span><span role="cell">One class in {0, 1, 2, 3}</span><span role="cell">3 · enhancing tumor</span></div>
+</div>
+```
+
+::: {.patient-pairs}
+**After loading** &nbsp; 484 labeled pairs &nbsp; $\mathcal D_{\mathrm{tr}}=\{(X_i,Y_i)\}_{i=1}^{484}$ &emsp;·&emsp; 266 unlabeled scans &nbsp; $\mathcal D_{\mathrm{ts}}=\{X_j\}_{j=1}^{266}$
 :::
 
-<div class="specimen-line"><b>BRATS_263</b><span>Axial slice z = 54</span><span>Native 240 × 240 px</span><span>Our test set · 25 of the 150 labeled patients we selected</span></div>
+<div class="specimen-line"><b>BRATS_263</b><span>Axial slice z = 54</span><span>Native 240 × 240 px</span><span>Held-out test case · 25 of 150 selected patients</span></div>
 
 <div class="native-atlas">
 <figure><img src="../../_figures/BRATS_263/flair.png" alt="FLAIR at z=54 showing bright peritumoral edema"><figcaption><b>FLAIR</b><span>Suppresses free CSF so water-rich <em>edema</em> stands out clearly.</span></figcaption></figure>
@@ -22,7 +30,7 @@
 :::
 
 ::: {.notes}
-MSD Task01 stores one four-channel NIfTI image per patient. Each labeled entry in dataset.json points to that image and a separate label volume with the same patient ID. The pair (X, Y) is our notation for those two arrays. The label never enters the MRI channels.
+One NIfTI stores all four modalities in its last dimension. The second stores one tissue ID at each matching spatial location. At zero-based index (70, 110, 54) in BRATS_263, the four raw intensities are (886, 931, 1418, 773) and the expert assigned class 3. The binary target for that voxel is 1. The six panels show the four channels, the expert annotation and the derived whole-tumor mask.
 
 We selected 150 of the 484 labeled patients and split them into 100 for training, 25 for validation and 25 for testing. BRATS_263 is one of those 25 held-out cases. We did not use the 266 unlabeled scans. The example shows the two-input setting. The single-input experiments use just one channel.
 :::

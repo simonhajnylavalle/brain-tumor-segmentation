@@ -1001,24 +1001,36 @@
 }
 
 /* ---------- Specimen Plates & Chapter I Grids ---------- */
-/* Downloaded files and their in-memory representation */
-#target .dataset-pairs {
-  margin: 16px 0 32px;
+/* The two arrays in one labeled patient, sampled at a common voxel. */
+#target .voxel-record {
+  margin-top: 20px;
+  border-top: 2px solid var(--ink);
 }
-#target .dataset-pairs p {
+#target .voxel-record > div {
+  display: grid;
+  grid-template-columns: 20% 24% 28% 28%;
+  padding: 9px 0;
   font-size: 17px;
-  line-height: 1.55;
+  border-bottom: 1px solid var(--rule);
 }
-#target .dataset-pairs strong {
-  display: inline-block;
-  width: 150px;
+#target .voxel-record > div:first-child {
+  font: 12px var(--font-mono);
+  color: var(--muted);
+  letter-spacing: .045em;
+  text-transform: uppercase;
 }
-#target .dataset-pairs code {
-  font-style: normal;
+#target .voxel-record [role=cell]:nth-child(2),
+#target .voxel-record [role=cell]:last-child {
+  font: 16px/1.45 var(--font-mono);
 }
-#target .specimen-line {
-  font-size: 12.5px;
+#target .voxel-record [role=cell]:last-child {
+  color: var(--ikb);
 }
+#target .patient-pairs p {
+  margin: 16px 0 23px;
+  font-size: 17px;
+}
+#target .specimen-line { font-size: 12px; }
 
 .specimen-line {
   display: flex;
@@ -3103,218 +3115,181 @@
   text-align: center;
 }
 
-/* Slide IV.04: Backpropagation — Problem Formulation + Reverse-Mode DAG VJP */
-.bp-top-grid {
+/* Slides IV.04–05 share an example and the same left-to-right geometry. */
+.slope-lab {
   display: grid;
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-  gap: 18px;
-  align-items: stretch;
-  margin-bottom: 15px;
+  grid-template-columns: 1.8fr 1fr;
+  gap: 35px;
+  margin-top: 22px;
 }
-
-.reveal .slides .bp-form-plate,
-.reveal .slides .bp-dag-plate {
-  margin: 0;
-  padding: 12px 16px 11px;
-  box-sizing: border-box;
+.slope-steps, .conv-window {
+  padding: 20px 24px;
+  background: var(--box);
+  color: var(--on-black);
+}
+.slope-label {
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.reveal .slides .bp-form-plate {
-  border-left: 3px solid var(--ikb-bright);
-}
-
-.bp-plate-head {
-  display: flex;
-  justify-content: space-between;
   align-items: baseline;
-  padding-bottom: 6px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid #262626;
-  flex-shrink: 0;
+  justify-content: space-between;
+  font: 13px/1.3 var(--font-mono);
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--box-rule-hi);
 }
-
-.bp-kicker {
-  font-family: var(--font-mono);
-  font-size: 9.8px;
-  letter-spacing: 0.1em;
+.slope-label span:first-child {
   text-transform: uppercase;
-  color: var(--on-black-muted);
+  letter-spacing: .05em;
 }
-
-.bp-sub {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 12px;
-  color: var(--ikb-bright);
+.slope-label span:last-child { color: var(--on-black-text); }
+.slope-label.backward {
+  color: #9cbaff;
+  margin-top: 22px;
 }
-
-.bp-form-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-evenly;
-  gap: 10px;
-}
-
-.bp-eq-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 4px 0;
-}
-
-.reveal .slides .bp-eq-line {
-  color: #ffffff;
-  font-size: 17px;
-  line-height: 1.25;
+.slope-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 38px;
+  padding: 16px 0 5px;
   text-align: center;
 }
-
-.reveal .slides .bp-eq-line p,
-.reveal .slides .bp-grad-math p,
-.reveal .slides .bpc-eq p,
-.reveal .slides .bpc-plate-foot p {
-  margin: 0 !important;
+.slope-row > div { position: relative; }
+.slope-row > div:not(:last-child)::after {
+  position: absolute;
+  content: "→";
+  right: -32px;
+  top: 29px;
+  font: 27px var(--font-sans);
 }
-
-.bp-grad-box {
+.slope-row.reverse > div:not(:last-child)::after { content: "←"; color: #9cbaff; }
+.slope-row span { font-size: 15px; color: var(--on-black-text); }
+.slope-row > div > div { font: italic 20px/1.4 var(--font-serif); margin: 3px 0 7px; }
+.slope-row output { display: block; font: 29px/1.1 var(--font-mono); }
+.slope-row.reverse output { color: #9cbaff; }
+.slope-plot { padding-top: 8px; }
+.slope-control, .slope-key {
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 13px 4px 2px;
-  border-top: 1px solid #262626;
-  background: transparent;
+  justify-content: space-between;
 }
-
-.reveal .slides .bp-grad-math {
-  color: #ffffff;
-  font-size: 15px;
-  line-height: 1.12;
-  flex-shrink: 0;
+.slope-control label { font-size: 20px; font-weight: 600; }
+.slope-control output { font: 21px var(--font-mono); color: var(--ikb); }
+.slope-control button {
+  color: var(--ikb);
+  border: 1px solid var(--rule);
+  background: white;
+  cursor: pointer;
+  font: 500 14px var(--font-sans);
+  padding: 5px 15px;
 }
-
-.bp-grad-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+.slope-control button:hover { border-color: var(--ikb); }
+#pixel-weight {
+  display: block;
+  width: 100%;
+  margin: 15px 0 5px;
+  accent-color: var(--ikb);
+  cursor: ew-resize;
 }
-
-.reveal .slides .bp-grad-meta b {
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.bp-grad-meta span {
-  color: var(--on-black-text);
-  font-size: 12px;
-  line-height: 1.32;
-}
-
-.reveal .slides .bp-grad-meta code {
-  color: var(--ikb-bright);
-}
-
-.bp-dag-foot {
-  padding-top: 7px;
-  margin-top: 6px;
-  border-top: 1px solid #262626;
-  font-size: 12px;
-  line-height: 1.3;
-  color: var(--on-black-text);
-  text-align: center;
-}
-
-.reveal .slides .bp-dag-foot b {
-  color: #ffffff;
-}
-
-.bp-notes-3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
-}
-
-.bp-notes-3 > div {
-  border-top: 1.5px solid var(--ink);
+.slope-plot [hidden] { display: none; }
+#slope-detail > div {
+  margin: 15px 0 0;
   padding-top: 8px;
+  border-top: 1px solid var(--rule);
 }
-
-.reveal .slides .bp-notes-3 h3 {
-  font-size: 14.5px;
-  margin: 0 0 4px;
-  color: var(--ink);
+#slope-detail span { font: 16px var(--font-sans); }
+#slope-detail > div > div { margin-top: 4px; font: 21px/1.4 var(--font-serif); }
+#slope-detail output { font: 18px var(--font-mono); color: var(--ikb); }
+.slope-plot svg { display: block; width: 100%; }
+.plot-guides { fill: none; stroke: #dedede; }
+.plot-axes { stroke: #777; }
+.plot-ticks { fill: #555; font: 13px var(--font-mono); }
+.slope-key {
+  margin-top: 7px;
+  font-size: 15px;
 }
-
-.reveal .slides .bp-notes-3 p {
-  font-size: 13.6px;
-  line-height: 1.38;
-  color: var(--text);
+.slope-key span::before {
+  display: inline-block;
+  margin: 0 7px 4px 0;
+  width: 28px;
+  border-top: 2px solid var(--ikb);
+  content: "";
 }
-
-/* Slide IV.05: Backprop through Conv2d — Weight & Input Gradient Plates */
-.bpc-grid {
+.slope-key span:last-child::before { border-top: 2px dashed var(--ink); }
+.slope-explanation {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 22px;
+  gap: 44px;
+  margin-top: 30px;
+}
+.slope-explanation > div {
+  border-top: 1px solid var(--ink);
+  padding-top: 12px;
+}
+#chain-rule .slope-explanation h3 { font-size: 19px; margin-bottom: 8px; }
+#chain-rule .slope-explanation p { font-size: 17px; }
+#chain-rule .slope-explanation b { color: var(--ikb); font: 16px var(--font-mono); }
+
+#conv-slope { margin-top: 20px; }
+.window-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.kernel-path {
+  display: grid;
+  grid-template-columns: 164px 123px 1fr;
+  gap: 27px;
+  margin: 16px 0 14px;
   align-items: start;
 }
-
-.bpc-col {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-}
-
-.reveal .slides .bpc-plate {
-  margin: 0;
-  padding: 12px 15px 10px;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.reveal .slides .bpc-plate.is-ikb {
-  border-left: 3px solid var(--ikb-bright);
-}
-
-.reveal .slides .bpc-plate.is-teal {
-  border-left: 3px solid var(--data-teal);
-}
-
-.reveal .slides .bpc-eq {
-  color: #ffffff;
-  font-size: 16.5px;
-  line-height: 1.2;
-  text-align: center;
-  padding: 3px 0 4px;
-}
-
-.bpc-plate-foot {
-  padding-top: 6px;
-  border-top: 1px solid #262626;
-  font-size: 12px;
-  line-height: 1.28;
+.kernel-path small {
+  display: block;
+  font: 14px/1.25 var(--font-sans);
+  margin-bottom: 8px;
   color: var(--on-black-text);
-  text-align: center;
 }
-
-.bpc-explain {
-  border-top: 1.5px solid var(--ink);
-  padding-top: 8px;
+.mini-input, .mini-filter {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 41px);
+  font: 16px var(--font-mono);
 }
-
-.reveal .slides .bpc-explain p {
-  font-size: 13.8px;
-  line-height: 1.38;
+.mini-filter { grid-template-columns: repeat(3, 41px); }
+.mini-input span, .mini-filter span {
+  height: 41px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--box);
+  background: #303030;
+  box-sizing: border-box;
+}
+.kernel-path .traced { background: var(--ikb); outline: 2px solid #a9c6ff; outline-offset: -2px; }
+.kernel-path .outside { background: var(--box); color: #868686; }
+.window-math { font: 18px/1.55 var(--font-serif); }
+.window-math small:nth-of-type(2) { margin-top: 20px; }
+#conv-slope .window-math b { color: #a8c2ff; }
+.path-label { font-size: 16px; color: #b6ccff; }
+.path-prompt { color: var(--muted); font: 14px var(--font-sans); margin: 19px 0 8px; }
+.path-choices { border-top: 1px solid var(--ink); }
+.path-choices button {
+  display: grid;
+  align-items: center;
+  text-align: left;
+  grid-template-columns: 212px 505px 1fr;
+  width: 100%;
+  min-height: 78px;
+  padding: 10px 16px;
+  background: white;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-left: 4px solid transparent;
+  font: 16px/1.34 var(--font-sans);
   color: var(--text);
+  cursor: pointer;
 }
+.path-choices button[aria-pressed=true] {
+  border-left-color: var(--ikb);
+  background: var(--ikb-tint);
+}
+.path-choices button:hover { border-left-color: var(--ikb); }
+.path-choices button span:first-child { font-size: 17px; font-weight: 600; }
+.path-choices button[aria-pressed=true] span:first-child,
+#conv-slope .path-choices button b { color: var(--ikb); }
+.path-choices button span:nth-child(2) { font: 20px var(--font-serif); }
 
 /* Slide V.02: Patient-level 3D evaluation — clean 2x2 metric matrix (no thick borders) */
 .inf-grid {
@@ -3804,65 +3779,29 @@ canvas.thresh-canvas {
   font: 12px/1.3 var(--font-mono);
   color: var(--muted);
 }
-#why-unet .weight-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-bottom: 11px;
-  border-bottom: 1px solid var(--rule-hi);
-}
-#why-unet .weight-heading h3 {
-  margin: 0;
-  font-size: 21px;
-}
-#why-unet .weight-heading span {
-  font: 14px var(--font-mono);
-  color: var(--muted);
-}
-#why-unet .weight-comparison {
+#why-unet .unet-tradeoffs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 21px;
-  margin-top: 22px;
+  grid-template-columns: 1fr 1fr;
+  gap: 44px;
 }
-#why-unet .weight-comparison > div {
-  display: flex;
-  gap: 17px;
-  align-items: center;
+#why-unet .unet-tradeoffs > div {
+  border-top: 1px solid var(--ink);
+  padding-top: 11px;
 }
-#why-unet .weight-comparison strong {
-  display: block;
-  font: 36px/1.08 var(--font-serif);
-  letter-spacing: -0.03em;
+#why-unet .unet-tradeoffs h3 {
+  margin-bottom: 8px;
+  font-size: 19px;
 }
-#why-unet .weight-comparison .shared strong {
-  color: var(--ikb);
+#why-unet .unet-tradeoffs p {
+  font-size: 16px;
+  line-height: 1.36;
 }
-#why-unet .weight-comparison p {
-  margin-top: 6px;
-  font-size: 15px;
+#why-unet .unet-math {
+  margin: 12px 0;
+  font: 18px/1.4 var(--font-mono);
 }
-/* A 9 × 9 schematic. Equal colors indicate a shared set of weights. */
-#why-unet .patch-grid {
-  --cell: 9px;
-  width: calc(9 * var(--cell));
-  height: calc(9 * var(--cell));
-  flex: none;
-  background:
-    linear-gradient(white 1px, transparent 1px) 0 0 / 100% var(--cell),
-    linear-gradient(90deg, white 1px, transparent 1px) 0 0 / var(--cell) 100%,
-    linear-gradient(var(--ikb), var(--ikb)) 16.67% 16.67% / 33.333% 33.333% no-repeat,
-    linear-gradient(var(--other), var(--other)) 83.33% 83.33% / 33.333% 33.333% no-repeat,
-    #e4e7ed;
-}
-#why-unet .dense .patch-grid {
-  background:
-    linear-gradient(white 1px, transparent 1px) 0 0 / 100% var(--cell),
-    linear-gradient(90deg, white 1px, transparent 1px) 0 0 / var(--cell) 100%,
-    #7d8699;
-}
-#why-unet .local { --other: #7d8699; }
-#why-unet .shared { --other: var(--ikb); }
+#why-unet .unet-math b { color: var(--ikb); }
+
 #why-unet .choice a,
 #takeaways .next-studies a {
   color: var(--ikb);

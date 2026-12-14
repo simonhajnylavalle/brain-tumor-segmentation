@@ -263,39 +263,45 @@ Decomposing 3D Dice into *precision* and *recall* across all 25 test patients ex
 
 ## Why a *2D U-Net* for this task? {#why-unet data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="07 / Why a 2D U-Net?"}
 
-The encoder uses surrounding anatomy to locate the tumor. Skip connections help the decoder trace its boundary pixel by pixel.
+Where does the bright region on FLAIR end? The encoder gathers anatomical context while a skip connection preserves fine spatial detail.
 
 <div class="unet-trace">
-<div class="trace-skip"><span>Skip connection · 128 × 128</span></div>
+<div class="trace-skip"><span>Skip connection · 16 × 128 × 128</span></div>
 <figure><img src="../../_figures/unet_stages/input_flair.png" alt="FLAIR slice of BRATS_263 with the expert outline added for display"><figcaption>FLAIR + T1gd<small>FLAIR shown</small></figcaption></figure>
-<figure><img src="../../_figures/unet_stages/enc1.png" alt="One full-resolution feature map from the first encoder block"><figcaption>First encoder block<small>128 × 128</small></figcaption></figure>
-<figure><img src="../../_figures/unet_stages/bottleneck.png" alt="One feature map at the coarsest scale"><figcaption>Bottleneck<small>8 × 8</small></figcaption></figure>
-<figure><img src="../../_figures/unet_stages/dec1.png" alt="One feature map after combining the last upsampled and skip features"><figcaption>Last decoder block<small>128 × 128</small></figcaption></figure>
-<figure><img src="../../_figures/unet_stages/probs.png" alt="Predicted tumor probability with the expert outline for comparison"><figcaption>Tumor probability<small>128 × 128</small></figcaption></figure>
+<figure><img src="../../_figures/unet_stages/enc1.png" alt="One full-resolution feature map from the first encoder block"><figcaption>First encoder block<small>16 × 128 × 128</small></figcaption></figure>
+<figure><img src="../../_figures/unet_stages/bottleneck.png" alt="One feature map at the coarsest scale"><figcaption>Bottleneck<small>256 × 8 × 8</small></figcaption></figure>
+<figure><img src="../../_figures/unet_stages/dec1.png" alt="One feature map after combining the last upsampled and skip features"><figcaption>Last decoder block<small>16 × 128 × 128</small></figcaption></figure>
+<figure><img src="../../_figures/unet_stages/probs.png" alt="Predicted tumor probability with the expert outline for comparison"><figcaption>Tumor probability<small>1 × 128 × 128</small></figcaption></figure>
 </div>
 <div class="trace-caption">BRATS_263 · z = 54 · Hybrid loss · Selected feature maps · Expert contours added for display</div>
 
-<div class="weight-heading">
-<h3>How many weights does our CNN save?</h3>
-<span>Same first-layer dimensions · 2 × 128 × 128 → 16 × 128 × 128</span>
+<div class="unet-tradeoffs">
+<div>
+<h3>How does the encoder gain context?</h3>
+<p>The second 3 × 3 convolution in each block maps C channels to C channels. It costs 9HWC² multiply–accumulates per slice.</p>
+<div class="unet-math">9 × 128² × 16² = 9 × 8² × 256² ≈ <b>37.7 M</b></div>
+<p>Halving both spatial dimensions offsets doubling C. At the same cost, the theoretical receptive field grows from <em>5 × 5</em> to <em>140 × 140</em> pixels.</p>
 </div>
-
-<div class="weight-comparison">
-<div class="dense"><div class="patch-grid" aria-hidden="true"></div><div><h3>Fully connected</h3><strong>8.59 billion</strong><p>Each output sees every input pixel.</p></div></div>
-<div class="local"><div class="patch-grid" aria-hidden="true"></div><div><h3>Local 3 × 3, unshared</h3><strong>4.72 million</strong><p>Each location learns its own filters.</p></div></div>
-<div class="shared"><div class="patch-grid" aria-hidden="true"></div><div><h3>Our 3 × 3 convolution</h3><strong>288</strong><p>All positions share the same 16 filters.</p></div></div>
+<div>
+<h3>How does the decoder recover a boundary?</h3>
+<p>Bottleneck features are 16 input pixels apart. Upsampling makes the grid finer, but cannot recover all the detail lost to pooling.</p>
+<div class="unet-math">16 skip + 16 upsampled → <b>32 channels at 128²</b></div>
+<p>The last decoder block fuses both sources. During backpropagation the first encoder receives gradients through <em>both</em> the skip and the deeper path.</p>
+</div>
 </div>
 
 ::: {.choice}
-**Why 2D?** Processing one slice at a time keeps memory use low, but the model cannot see how the tumor continues into adjacent slices. &nbsp; [U-Net, 2015](https://arxiv.org/abs/1505.04597){target="_blank" rel="noopener"}
+**Why 2D?** For equal channel counts, a 3 × 3 kernel uses a third of the multiplies per voxel of a 3 × 3 × 3 kernel. It misses context between slices. &nbsp; [U-Net, 2015](https://arxiv.org/abs/1505.04597){target="_blank" rel="noopener"}
 :::
 
 ::: {.notes}
-With 100 training patients, we want to learn a useful feature once and recognize it anywhere in the brain. The three grids illustrate connectivity. Different colors denote different sets of weights. Both blue patches on the right use the same filters.
+We want a decision at every pixel. A bright FLAIR region is easier to interpret in the context of surrounding anatomy, while a small boundary error can affect the overlap of a small tumor substantially. This example uses the hybrid model on BRATS_263. We used the expert mask to select representative channels and draw contours for display. Only MRI intensities enter the model.
 
-Hold the input and output sizes fixed for the first layer of our two-channel model. A fully connected layer would learn 32,768 × 262,144 weights. A local layer with a separate 3 × 3 filter bank at every position would learn 128 × 128 × 16 × 2 × 3 × 3 weights. Our convolution shares 16 × 2 × 3 × 3 = 288 weights across all 16,384 positions. These are illustrative weight counts before batch normalization. We did not train the first two alternatives or measure relative speed.
+For each output position a 3 × 3 convolution with C input channels and C output channels uses 9C² multiply–accumulates. This is the weight sharing from the two-window example. Each filter learns from many spatial positions, even though we have only 100 training patients. The second convolution in each encoder block and in the bottleneck therefore costs 9HWC² per slice. In this model H and W halve while C doubles. Each of these five convolutions uses 37,748,736 multiply–accumulates. At full 128 × 128 resolution the 256-channel convolution alone would cost 256 times as much. These counts cover only those layers. Runtime also depends on hardware and memory traffic.
 
-The feature maps come from the hybrid model. We used the expert outline to select illustrative channels and mark the reference boundary. Only FLAIR and T1gd went into the network. We held the compact U-Net architecture fixed across the input and loss comparisons.
+The theoretical receptive field sizes are 5, 14, 32, 68 and 140 pixels per side. The last includes padding. The spacing between bottleneck positions is 16 pixels. The high-resolution skip preserves a separate route for location information and for its gradient. At the last merge, torch.cat joins two 16-channel tensors. Two 3 × 3 convolutions fuse them into 16 channels before the 1 × 1 output head.
+
+We chose a 2D baseline to compare MRI inputs and losses within a manageable training budget. Whether neighboring slices help remains an empirical question.
 :::
 
 ## Limitations and *next steps* {#takeaways data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="08 / Limitations and next steps"}
