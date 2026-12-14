@@ -275,33 +275,35 @@ Where does the bright region on FLAIR end? The encoder gathers anatomical contex
 </div>
 <div class="trace-caption">BRATS_263 · z = 54 · Hybrid loss · Selected feature maps · Expert contours added for display</div>
 
-<div class="unet-tradeoffs">
+<div class="why-trace-read">
 <div>
-<h3>How does the encoder gain context?</h3>
-<p>The second 3 × 3 convolution in each block maps C channels to C channels. It costs 9HWC² multiply–accumulates per slice.</p>
-<div class="unet-math">9 × 128² × 16² = 9 × 8² × 256² ≈ <b>37.7 M</b></div>
-<p>Halving both spatial dimensions offsets doubling C. At the same cost, the theoretical receptive field grows from <em>5 × 5</em> to <em>140 × 140</em> pixels.</p>
+<h3>01 · <code>Enc 1</code> sees edges, not pathology</h3>
+<p>At <code>128 × 128</code>, shallow 3 × 3 filters isolate crisp sulci, ventricles, and lesion borders — but lack whole-brain context to separate bright normal anatomy from glioma.</p>
 </div>
 <div>
-<h3>How does the decoder recover a boundary?</h3>
-<p>Bottleneck features are 16 input pixels apart. Upsampling makes the grid finer, but cannot recover all the detail lost to pooling.</p>
-<div class="unet-math">16 skip + 16 upsampled → <b>32 channels at 128²</b></div>
-<p>The last decoder block fuses both sources. During backpropagation the first encoder receives gradients through <em>both</em> the skip and the deeper path.</p>
+<h3>02 · <code>Bottleneck</code> locates tumor, loses the rim</h3>
+<p>Pooling to <code>8 × 8</code> grows the receptive field to <em>140 × 140 px</em> (full hemisphere). The single bright cluster pinpoints the lesion, yet each cell spans <code>16 × 16</code> input pixels.</p>
+</div>
+<div>
+<h3>03 · Skip + <code>Dec 1</code> fuses <em>what</em> with <em>where</em></h3>
+<p>Concatenating the <code>16 × 128²</code> skip with upsampled context suppresses non-tumor anatomy and snaps probabilities onto the exact <em>BraTS boundary</em> — justifying the U-Net.</p>
 </div>
 </div>
 
 ::: {.choice}
-**Why 2D?** For equal channel counts, a 3 × 3 kernel uses a third of the multiplies per voxel of a 3 × 3 × 3 kernel. It misses context between slices. &nbsp; [U-Net, 2015](https://arxiv.org/abs/1505.04597){target="_blank" rel="noopener"}
+**Why 2D?** For equal channel counts, a 3 × 3 kernel uses a third of the weights and multiplies per voxel of a 3 × 3 × 3 kernel — trading inter-slice context for fast, controlled ablations. &nbsp; [U-Net, 2015](https://arxiv.org/abs/1505.04597){target="_blank" rel="noopener"}
 :::
 
 ::: {.notes}
-We want a decision at every pixel. A bright FLAIR region is easier to interpret in the context of surrounding anatomy, while a small boundary error can affect the overlap of a small tumor substantially. This example uses the hybrid model on BRATS_263. We used the expert mask to select representative channels and draw contours for display. Only MRI intensities enter the model.
+This single forward trace on BRATS_263 shows directly why a U-Net fits BraTS tumor segmentation so well. Look left to right across the five panels:
 
-For each output position a 3 × 3 convolution with C input channels and C output channels uses 9C² multiply–accumulates. This is the weight sharing from the two-window example. Each filter learns from many spatial positions, even though we have only 100 training patients. The second convolution in each encoder block and in the bottleneck therefore costs 9HWC² per slice. In this model H and W halve while C doubles. Each of these five convolutions uses 37,748,736 multiply–accumulates. At full 128 × 128 resolution the 256-channel convolution alone would cost 256 times as much. These counts cover only those layers. Runtime also depends on hardware and memory traffic.
+First, the initial encoder block (16 × 128 × 128) preserves sharp anatomical boundaries — ventricles, skull rim, and tumor edges all respond — because its 3 × 3 filters only see a tiny 5 × 5 patch. It knows "where" edges are, not "what" is tumor.
 
-The theoretical receptive field sizes are 5, 14, 32, 68 and 140 pixels per side. The last includes padding. The spacing between bottleneck positions is 16 pixels. The high-resolution skip preserves a separate route for location information and for its gradient. At the last merge, torch.cat joins two 16-channel tensors. Two 3 × 3 convolutions fuse them into 16 channels before the 1 × 1 output head.
+Second, after four pooling steps, the bottleneck (256 × 8 × 8) has a theoretical receptive field of 140 × 140 pixels — spanning the entire brain slice at constant compute per stage (9HWC² ≈ 37.7M MACs). Now it cleanly suppresses normal tissue and lights up only over the lesion, but each bottleneck cell is 16 input pixels wide, so fine margins are completely blurred out.
 
-We chose a 2D baseline to compare MRI inputs and losses within a manageable training budget. Whether neighboring slices help remains an empirical question.
+Third, the decoder upsamples that coarse "what" map and concatenates the high-resolution 16 × 128² skip connection from Enc 1. In Dec 1, the non-tumor borders vanish and the probability map snaps tightly onto the infiltrative expert contour. That exact fusion of global semantic context and full-resolution spatial detail — plus direct gradient highways during backprop — is why U-Nets dominate biomedical segmentation.
+
+We chose a 2D baseline because a 3 × 3 kernel uses a third of the weights and multiplies per voxel of a 3 × 3 × 3 kernel, keeping our five controlled modality and loss experiments fast on local hardware.
 :::
 
 ## Limitations and *next steps* {#takeaways data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="08 / Limitations and next steps"}

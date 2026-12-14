@@ -51,8 +51,8 @@
       <li><span class="idx">01</span><a href="#/logits-sigmoid">Logits, sigmoid &amp; masks</a></li>
       <li><span class="idx">02</span><a href="#/bce-loss">Binary cross-entropy</a></li>
       <li><span class="idx">03</span><a href="#/objective">Soft Dice &amp; Hybrid</a></li>
-      <li><span class="idx">04</span><a href="#/chain-rule">Backpropagation</a></li>
-      <li><span class="idx">05</span><a href="#/backprop-conv">Backprop in conv</a></li>
+      <li><span class="idx">04</span><a href="#/chain-rule">Backprop in the U-Net</a></li>
+      <li><span class="idx">05</span><a href="#/backprop-conv">Local layer gradients</a></li>
       <li><span class="idx">06</span><a href="#/training">AdamW optimization</a></li>
       <li><span class="idx">07</span><a href="#/cosine-lr">Cosine LR &amp; gap</a></li>
     </ol>

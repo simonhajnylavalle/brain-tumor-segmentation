@@ -146,127 +146,357 @@ Soft Dice scores continuous probabilities $p_i = \sigma(z_i)$ pooled across the 
 **Hybrid gradient** PyTorch adds the BCE and Soft Dice gradients at each logit. The relative loss values alone do not tell us how much each term contributes to the update.
 :::
 
-## Backpropagation for *one tumor pixel* {#chain-rule data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="04 / Backpropagation"}
+## Backpropagation: *reverse-mode gradient flow in the U-Net* {#chain-rule data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="04 / Backprop in the U-Net"}
 
-If we increase $w$, will the loss rise or fall? In this example, the filter weight $w$ multiplies **2** at pixel A. The other terms sum to **−1**.
+Starting from the logit error map $\boldsymbol{\delta} = \partial\mathcal{L}/\partial\mathbf{z}$, `loss.backward()` sweeps *once* in reverse to compute all *1.94M* weight gradients $\nabla_{\boldsymbol{\theta}}\mathcal{L}$.
 
 ```{=html}
-<div id="pixel-slope" class="slope-lab">
-  <div class="slope-steps">
-    <div class="slope-label"><span>01 &nbsp; Forward →</span><span>Pixel A · tumor · y = 1</span></div>
-    <div class="slope-row">
-      <div><span>Logit</span><div>z = 2w − 1</div><output data-bp="z">0.00</output></div>
-      <div><span>Tumor probability</span><div>p = σ(z)</div><output data-bp="p">0.500</output></div>
-      <div><span>Pixel loss (BCE)</span><div>ℓ = −ln(p)</div><output data-bp="loss">0.693</output></div>
-    </div>
-    <div class="slope-label backward"><span>02 &nbsp; Backward ←</span><span>Start at the loss and read left</span></div>
-    <div class="slope-row reverse">
-      <div><span>Weight gradient</span><div>∂ℓ/∂w = (p − 1) × 2</div><output data-bp="grad">−1.000</output></div>
-      <div><span>How w changes z</span><div>∂z/∂w = 2</div><output>2</output></div>
-      <div><span>How z changes loss</span><div>∂ℓ/∂z = p − 1</div><output data-bp="delta">−0.500</output></div>
+<div id="bp-unet" class="card specimen bp-shell" data-mode="all">
+  <div class="bp-head">
+    <div class="bp-kicker">AUTOGRAD GRAPH · UNET.FORWARD() ↔ LOSS.BACKWARD()</div>
+    <div class="bp-tabs" role="group" aria-label="Highlight forward cache or backward gradient flow">
+      <button type="button" class="bp-tab active" data-bp-mode="all" aria-pressed="true">Complete flow</button>
+      <button type="button" class="bp-tab" data-bp-mode="fwd" aria-pressed="false">1 · Forward (cache)</button>
+      <button type="button" class="bp-tab" data-bp-mode="bwd" aria-pressed="false">2 · Backward + skips</button>
     </div>
   </div>
-  <div class="slope-plot">
-    <div class="slope-control"><label for="pixel-weight">Weight <em>w</em> = <output data-bp="w">0.50</output></label><button type="button" data-bp="switch" aria-controls="slope-detail" aria-expanded="false">Show derivation</button><button type="button" data-bp="reset">Reset</button></div>
-    <input id="pixel-weight" type="range" min="-0.5" max="1.5" step="0.01" value="0.5" aria-label="Change the example filter weight">
-    <div data-bp="graph">
-    <svg viewBox="0 0 396 214" role="img" aria-label="Pixel loss falls as weight increases. The dashed line is the tangent at the selected weight.">
-      <defs><clipPath id="tangent-clip"><rect x="39" y="15" width="342" height="166"/></clipPath></defs>
-      <g class="plot-guides"><path d="M40 38H380 M40 109H380"/><path d="M40 15V180H380" class="plot-axes"/></g>
-      <g class="plot-ticks">
-        <text x="12" y="15">ℓ</text><text x="14" y="42">2</text><text x="14" y="113">1</text><text x="14" y="184">0</text>
-        <text x="40" y="201" text-anchor="middle">−0.5</text><text x="125" y="201" text-anchor="middle">0</text>
-        <text x="210" y="201" text-anchor="middle">0.5</text><text x="295" y="201" text-anchor="middle">1</text>
-        <text x="380" y="201" text-anchor="middle">1.5</text><text x="380" y="172">w</text>
+
+  <div class="bp-svg-wrap">
+    <svg viewBox="0 0 1124 296" style="width:100%;height:278px;display:block;" role="img" aria-label="U-Net reverse-mode backpropagation diagram showing forward activation caching left-to-right, backward gradient flow right-to-left from loss dL/dz, and skip-connection gradient highways summing g_deep + g_skip at each encoder block">
+      <defs>
+        <marker id="bp-arr-fwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c8594"/>
+        </marker>
+        <marker id="bp-arr-bwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#4d7cff"/>
+        </marker>
+        <marker id="bp-arr-skip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#39b89b"/>
+        </marker>
+        <marker id="bp-arr-err" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#f26d63"/>
+        </marker>
+      </defs>
+
+      <!-- Top zone labels -->
+      <text x="190" y="15" fill="#9ba3b0" font-size="10.5" font-family="PT Mono, monospace" letter-spacing="1.2" text-anchor="middle">ENCODER · CACHE x, RELU, ARGMAX</text>
+      <text x="530" y="15" fill="#39b89b" font-size="11.5" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">4 skip connections = gradient highways (backward ←)</text>
+      <text x="866" y="15" fill="#9ba3b0" font-size="10.5" font-family="PT Mono, monospace" letter-spacing="1.2" text-anchor="middle">DECODER · SPLIT AT CONCAT</text>
+
+      <!-- FORWARD PASS ARROWS (subtle left -> right) -->
+      <g class="bp-layer-fwd">
+        <!-- Input -> Enc 1 -> Enc 2 -> Enc 3 -> Enc 4 -> Bottleneck -->
+        <path d="M 74 44 L 106 44" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)"/>
+        <path d="M 152 67 L 152 86 L 178 86" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)"/>
+        <path d="M 224 115 L 224 134 L 250 134" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)"/>
+        <path d="M 296 163 L 296 182 L 322 182" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)"/>
+        <path d="M 368 211 L 368 231 L 428 231" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)"/>
+        <!-- Bottleneck -> Dec 4 -> Dec 3 -> Dec 2 -> Dec 1 -> Head -> Loss -->
+        <path d="M 632 231 L 692 231 L 692 213" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)"/>
+        <path d="M 740 182 L 764 182 L 764 165" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)"/>
+        <path d="M 812 134 L 836 134 L 836 117" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)"/>
+        <path d="M 884 86 L 908 86 L 908 69" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)"/>
+        <path d="M 956 44 L 980 44" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)"/>
+        <path d="M 1038 44 L 1054 44" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)"/>
+        <!-- Faint forward skip lines (slightly above backward teal skips) -->
+        <line x1="200" y1="43" x2="858" y2="43" stroke="#3c4352" stroke-width="1" stroke-dasharray="3 4"/>
+        <line x1="272" y1="91" x2="786" y2="91" stroke="#3c4352" stroke-width="1" stroke-dasharray="3 4"/>
+        <line x1="344" y1="139" x2="714" y2="139" stroke="#3c4352" stroke-width="1" stroke-dasharray="3 4"/>
+        <line x1="416" y1="186" x2="642" y2="186" stroke="#3c4352" stroke-width="1" stroke-dasharray="3 4"/>
       </g>
-      <g clip-path="url(#tangent-clip)" fill="none">
-        <path data-bp="guide" stroke="#999" stroke-dasharray="3 3"/>
-        <path data-bp="curve" stroke="#002fa7" stroke-width="3"/>
-        <path data-bp="tangent" stroke="#111" stroke-width="2.2" stroke-dasharray="6 4"/>
+
+      <!-- BACKWARD PASS: SKIP HIGHWAYS (luminous teal, right -> left) -->
+      <g class="bp-layer-bwd">
+        <line x1="858" y1="54" x2="213" y2="54" stroke="#39b89b" stroke-width="1.9" stroke-dasharray="6 4" marker-end="url(#bp-arr-skip)"/>
+        <line x1="786" y1="102" x2="285" y2="102" stroke="#39b89b" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#bp-arr-skip)"/>
+        <line x1="714" y1="150" x2="357" y2="150" stroke="#39b89b" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#bp-arr-skip)"/>
+        <line x1="642" y1="196" x2="429" y2="196" stroke="#39b89b" stroke-width="1.45" stroke-dasharray="6 4" marker-end="url(#bp-arr-skip)"/>
+
+        <!-- Skip sum badges (+) at each encoder junction -->
+        <g font-family="PT Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">
+          <circle cx="204" cy="54" r="7.5" fill="#0b2922" stroke="#39b89b" stroke-width="1.3"/>
+          <text x="204" y="58" fill="#39b89b">+</text>
+          <circle cx="276" cy="102" r="7.5" fill="#0b2922" stroke="#39b89b" stroke-width="1.3"/>
+          <text x="276" y="106" fill="#39b89b">+</text>
+          <circle cx="348" cy="150" r="7.5" fill="#0b2922" stroke="#39b89b" stroke-width="1.3"/>
+          <text x="348" y="154" fill="#39b89b">+</text>
+          <circle cx="420" cy="196" r="7.5" fill="#0b2922" stroke="#39b89b" stroke-width="1.3"/>
+          <text x="420" y="200" fill="#39b89b">+</text>
+        </g>
+
+        <!-- Skip split annotation at Dec 1 & sum annotation at Enc 1 -->
+        <text x="844" y="34" fill="#39b89b" font-size="10" font-family="PT Mono, monospace" text-anchor="end">cat<tspan dy="-3" font-size="7.5">−1</tspan><tspan dy="3"> splits [g</tspan><tspan dy="2.5" font-size="7.5">skip</tspan><tspan dy="-2.5">, g</tspan><tspan dy="2.5" font-size="7.5">up</tspan><tspan dy="-2.5">]</tspan></text>
+        <text x="218" y="34" fill="#39b89b" font-size="10" font-family="PT Mono, monospace" text-anchor="start">sum: g<tspan dy="2.5" font-size="7.5">deep</tspan><tspan dy="-2.5"> + g</tspan><tspan dy="2.5" font-size="7.5">skip</tspan></text>
+
+        <!-- Starting loss error arrow: Loss -> 1x1 Head (coral red) -->
+        <path d="M 1056 58 L 1040 58" fill="none" stroke="#f26d63" stroke-width="2.4" marker-end="url(#bp-arr-err)"/>
+        <text x="1048" y="83" fill="#f26d63" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">∂L/∂z</text>
+
+        <!-- Main backward U-path (luminous Klein Blue, right -> left) -->
+        <path d="M 982 58 L 958 58" fill="none" stroke="#4d7cff" stroke-width="2.2" marker-end="url(#bp-arr-bwd)"/>
+        <path d="M 920 69 L 920 98 L 886 98" fill="none" stroke="#4d7cff" stroke-width="2.2" marker-end="url(#bp-arr-bwd)"/>
+        <path d="M 848 117 L 848 146 L 814 146" fill="none" stroke="#4d7cff" stroke-width="2.1" marker-end="url(#bp-arr-bwd)"/>
+        <path d="M 776 165 L 776 194 L 742 194" fill="none" stroke="#4d7cff" stroke-width="2.0" marker-end="url(#bp-arr-bwd)"/>
+        <path d="M 704 213 L 704 245 L 634 245" fill="none" stroke="#4d7cff" stroke-width="2.0" marker-end="url(#bp-arr-bwd)"/>
+        <path d="M 430 245 L 356 245 L 356 213" fill="none" stroke="#4d7cff" stroke-width="2.0" marker-end="url(#bp-arr-bwd)"/>
+        <path d="M 324 194 L 284 194 L 284 165" fill="none" stroke="#4d7cff" stroke-width="2.0" marker-end="url(#bp-arr-bwd)"/>
+        <path d="M 252 146 L 212 146 L 212 117" fill="none" stroke="#4d7cff" stroke-width="2.1" marker-end="url(#bp-arr-bwd)"/>
+        <path d="M 180 98 L 140 98 L 140 69" fill="none" stroke="#4d7cff" stroke-width="2.2" marker-end="url(#bp-arr-bwd)"/>
       </g>
-      <circle data-bp="point" r="6" fill="#002fa7" stroke="#fff" stroke-width="1.5"/>
+
+      <!-- U-NET STAGE NODES (exact dimensions of unet.py) -->
+      <!-- Input -->
+      <rect x="10" y="30" width="64" height="38" fill="#111111" stroke="#4a4f5c" stroke-width="1.2"/>
+      <text x="42" y="47" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Input x</text>
+      <text x="42" y="61" fill="#8c95a6" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">2 · 128²</text>
+
+      <!-- Enc 1..4 -->
+      <rect x="108" y="30" width="90" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2"/>
+      <text x="153" y="47" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 1</text>
+      <text x="153" y="61" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">16 · 128²</text>
+
+      <rect x="180" y="78" width="90" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2"/>
+      <text x="225" y="95" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 2</text>
+      <text x="225" y="109" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">32 · 64²</text>
+
+      <rect x="252" y="126" width="90" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2"/>
+      <text x="297" y="143" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 3</text>
+      <text x="297" y="157" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">64 · 32²</text>
+
+      <rect x="324" y="174" width="90" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2"/>
+      <text x="369" y="191" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 4</text>
+      <text x="369" y="205" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">128 · 16²</text>
+
+      <!-- Bottleneck -->
+      <rect x="430" y="216" width="202" height="44" fill="#091536" stroke="#4d7cff" stroke-width="1.8"/>
+      <text x="531" y="235" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Bottleneck + Dropout2d</text>
+      <text x="531" y="251" fill="#9ebbff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">256 ch · 8 × 8 · 45.6% of weights</text>
+
+      <!-- Dec 4..1 -->
+      <rect x="646" y="174" width="94" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2"/>
+      <text x="693" y="191" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 4</text>
+      <text x="693" y="205" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">128 · 16²</text>
+
+      <rect x="718" y="126" width="94" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2"/>
+      <text x="765" y="143" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 3</text>
+      <text x="765" y="157" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">64 · 32²</text>
+
+      <rect x="790" y="78" width="94" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2"/>
+      <text x="837" y="95" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 2</text>
+      <text x="837" y="109" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">32 · 64²</text>
+
+      <rect x="862" y="30" width="94" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2"/>
+      <text x="909" y="47" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 1</text>
+      <text x="909" y="61" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">16 · 128²</text>
+
+      <!-- 1x1 Output head -->
+      <rect x="982" y="30" width="56" height="38" fill="#111111" stroke="#ffffff" stroke-width="1.3"/>
+      <text x="1010" y="47" fill="#ffffff" font-size="11" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">1×1</text>
+      <text x="1010" y="61" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">logit z</text>
+
+      <!-- Scalar Loss -->
+      <rect x="1056" y="30" width="58" height="38" fill="#260c0b" stroke="#f26d63" stroke-width="1.6"/>
+      <text x="1085" y="47" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Loss L</text>
+      <text x="1085" y="61" fill="#f26d63" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">scalar</text>
+
+      <!-- Center U-valley callout plate: exact skip-junction chain rule -->
+      <g class="bp-layer-bwd">
+        <rect x="420" y="69" width="222" height="68" fill="#071312" stroke="#245247" stroke-width="1.2"/>
+        <text x="531" y="86" fill="#39b89b" font-size="9.5" font-family="PT Mono, monospace" letter-spacing="0.8" text-anchor="middle">AT EVERY ENCODER JUNCTION</text>
+        <text x="531" y="108" fill="#ffffff" font-size="15.5" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">∂L/∂h<tspan dy="3.5" font-size="10.5" font-style="normal">enc</tspan><tspan dy="-3.5"> = g</tspan><tspan dy="3.5" font-size="10.5" font-style="normal">deep</tspan><tspan dy="-3.5"> + g</tspan><tspan dy="3.5" font-size="10.5" font-style="normal">skip</tspan></text>
+        <text x="531" y="127" fill="#9cb5af" font-size="10.2" font-family="Avenir Next, sans-serif" text-anchor="middle">global context + direct boundary gradient</text>
+      </g>
+
+      <!-- Hairline separator + clean legend bar below Bottleneck -->
+      <line x1="10" y1="271" x2="1114" y2="271" stroke="#22262e" stroke-width="1"/>
+      <g font-family="PT Mono, monospace" font-size="10.2" fill="#9ba3b0">
+        <line x1="14" y1="286" x2="38" y2="286" stroke="#6c7585" stroke-width="1.5" marker-end="url(#bp-arr-fwd)"/>
+        <text x="46" y="289.5">Forward pass (caches activations)</text>
+
+        <line x1="302" y1="286" x2="326" y2="286" stroke="#4d7cff" stroke-width="2" marker-end="url(#bp-arr-bwd)"/>
+        <text x="334" y="289.5" fill="#b7ccff">Backward pass (stores ∂L/∂W at every block)</text>
+
+        <line x1="654" y1="286" x2="678" y2="286" stroke="#39b89b" stroke-width="1.9" stroke-dasharray="5 3" marker-end="url(#bp-arr-skip)"/>
+        <text x="686" y="289.5" fill="#88dfcb">Skip highway (bypasses pooling)</text>
+
+        <line x1="934" y1="286" x2="958" y2="286" stroke="#f26d63" stroke-width="2.2" marker-end="url(#bp-arr-err)"/>
+        <text x="966" y="289.5" fill="#f7a8a2">Logit error ∂L/∂z</text>
+      </g>
     </svg>
-    <div class="slope-key"><span>Pixel loss</span><span>Tangent · slope = <output data-bp="slope">−1.000</output></span></div>
-    </div>
-    <div id="slope-detail" hidden>
-      <div><span>1 &nbsp; Differentiate the loss ℓ = −ln(p)</span><div>∂ℓ/∂p = −1/p = <output data-bp="dp">−2.000</output></div></div>
-      <div><span>2 &nbsp; Differentiate the sigmoid p = σ(z)</span><div>∂p/∂z = p(1 − p) = <output data-bp="dz">0.250</output></div></div>
-      <div><span>3 &nbsp; Multiply and cancel p</span><div>∂ℓ/∂z = −(1 − p) = <output data-bp="result">−0.500</output></div></div>
-    </div>
   </div>
-</div>
-<div class="slope-explanation">
-  <div><h3>Why multiply the slopes?</h3><p>The chain rule gives ∂ℓ/∂w = (∂ℓ/∂z) × 2 because <em>z</em> rises twice as fast as <em>w</em>. A negative slope means increasing <em>w</em> lowers this pixel’s loss.</p></div>
-  <div><h3>Check the slope with a small change</h3><p>Increase <em>w</em> by 0.01. The slope predicts a loss change of <b data-bp="estimate">−0.01000</b>. Recomputing the loss gives a change of <b data-bp="actual">−0.00995</b>.</p></div>
 </div>
 ```
 
+<div class="bp-notes-3">
+<div>
+<h3>1 · Why reverse-mode?</h3>
+<p>One scalar loss $\mathcal{L} \in \mathbb{R}$ depends on $1.94\text{M}$ weights. Sweeping backward from $\partial\mathcal{L}/\partial\mathbf{z}$ yields all $1.94\text{M}$ partial derivatives in a <em>single pass</em> (~1× forward cost).</p>
+</div>
+<div>
+<h3>2 · Forward caches, backward reuses</h3>
+<p>Every block retains forward activations (<code>x</code>, <code>ReLU</code> masks, <code>MaxPool</code> indices) so <code>loss.backward()</code> can evaluate local slopes — why training uses far more memory than <code>&#64;torch.no_grad()</code>.</p>
+</div>
+<div>
+<h3>3 · Skips are gradient highways</h3>
+<p>Backward <code>cat</code> splits error into $\mathbf{g}_{\text{deep}}$ and $\mathbf{g}_{\text{skip}}$. At each encoder block they <em>add</em>, delivering unattenuated boundary gradients to shallow layers alongside bottleneck context.</p>
+</div>
+</div>
+
 ::: {.choice}
-**In `train.py`** `loss.backward()` combines contributions from all pixels and stores gradients. The weights change when `optimizer.step()` runs.
+**In `train.py`** `loss.backward()` traverses this exact autograd graph built during `UNet.forward()` and writes `.grad` onto all 1.94M parameters — weights only change when `optimizer.step()` runs (Slide IV.06).
 :::
 
 ::: {.notes}
-This is a numerical example with one filter and one channel. Start with w = 0.50. Two times one half minus one gives a logit of zero. Sigmoid turns zero into 50% probability. The label is tumor, so we want the probability to rise.
+Slides IV.02 and IV.03 gave us the exact starting point for backpropagation: the spatial error map dL/dz at the 1x1 output head. For BCE it is (p - y)/N; for Soft Dice it is weighted by foreground overlap; for Hybrid PyTorch simply adds both.
 
-Select Show derivation. The rightmost derivative combines sigmoid and BCE. Differentiating −ln(p) gives −1/p and differentiating sigmoid gives p(1 − p). Multiplying cancels p, leaving p − 1. At p = 0.5 this is −0.5. The input 2 makes the logit change twice as fast as the weight. Multiply −0.5 by 2 to get −1. This is the chain rule.
+The core question of backpropagation is: how do we turn that one output error map into gradients for all 1.94 million weights in our U-Net? Forward differentiation would need 1.94 million passes. Reverse-mode autodiff starts from the scalar loss L and sweeps once right-to-left, reusing activations cached during UNet.forward() — which is also why training consumes far more GPU memory than @torch.no_grad() validation.
 
-Move the slider to the right and compare the blue curve with the tangent. Reset before continuing. This is one pixel’s unaveraged BCE contribution. On the next slide we include a second pixel and average the two contributions. Soft Dice gives a different starting derivative because it depends on the whole batch. The same chain rule then applies.
-
-In train_one_epoch, PyTorch records the operations used to compute the loss. backward() starts with the derivative of the scalar loss with respect to itself, which is 1. Each layer uses its saved inputs to calculate weight gradients and pass a gradient to its own input. When an encoder feature reaches the decoder through a skip and a deeper route, both contributions add.
+Click "2 · Backward + skips" to highlight what makes backpropagation in a U-Net special: the four skip connections are not just forward feature shortcuts — they are backward gradient highways. Where forward torch.cat concatenates channels, backward splits the error into g_skip and g_deep. Where each skip originated in the encoder, both gradients sum: dL/dh_enc = g_deep + g_skip. So shallow edge filters in Enc 1 receive direct, unattenuated boundary gradients straight from Dec 1 without having to survive four pooling stages and the bottleneck.
 :::
 
-## Backpropagation through *Conv2d* {#backprop-conv data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="05 / Backprop in conv"}
+## Inside one backward step: *local gradients of every U-Net operator* {#backprop-conv data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="05 / Local layer gradients"}
 
-At $w = 0.5$, the same 3 × 3 filter predicts $p = 0.5$ at two neighboring pixels. We average their BCE losses, $L = (\ell_A + \ell_B)/2$.
+Given upstream error $\mathbf{g}_{\text{out}} = \partial\mathcal{L}/\partial\mathbf{y}$ and cached input $\mathbf{x}$, each layer emits *two* outputs: weight updates and error for the previous layer.
 
+<div id="bp-local" class="bp-local-grid" data-focus="both">
+<div class="card specimen bp-conv-plate">
+<div class="bp-head">
+<div class="bp-kicker">CONV2D · 19 LEARNED LAYERS · Y = W ∗ X</div>
+<div class="bp-tabs" role="group" aria-label="Focus weight gradient or input gradient">
+<button type="button" class="bp-tab active" data-conv-focus="both" aria-pressed="true">Both</button>
+<button type="button" class="bp-tab" data-conv-focus="weight" aria-pressed="false">∂L/∂W</button>
+<button type="button" class="bp-tab" data-conv-focus="input" aria-pressed="false">∂L/∂x</button>
+</div>
+</div>
+
+<div class="bp-conv-svg">
 ```{=html}
-<div id="conv-slope">
-  <div class="window-pair">
-    <div class="conv-window" data-window="0">
-      <div class="slope-label"><span>Window A · tumor</span><span>y = 1</span></div>
-      <div class="kernel-path">
-        <div><small>Input</small><div data-grid="input" class="mini-input"></div></div>
-        <div><small>Filter</small><div data-grid="filter" class="mini-filter"></div></div>
-        <div class="window-math"><small>Logit</small><div>2 × 0.5 − 1 = 0</div><small>∂ℓ/∂z = p − y</small><div>0.5 − 1 = <b>−0.5</b></div></div>
-      </div>
-      <div class="path-label" data-caption></div>
-    </div>
-    <div class="conv-window" data-window="1">
-      <div class="slope-label"><span>Window B · background</span><span>y = 0</span></div>
-      <div class="kernel-path">
-        <div><small>Input</small><div data-grid="input" class="mini-input"></div></div>
-        <div><small>Same filter</small><div data-grid="filter" class="mini-filter"></div></div>
-        <div class="window-math"><small>Logit</small><div>1.5 − 2 + 1 × 0.5 = 0</div><small>∂ℓ/∂z = p − y</small><div>0.5 − 0 = <b>+0.5</b></div></div>
-      </div>
-      <div class="path-label" data-caption></div>
-    </div>
-  </div>
-  <div class="path-prompt">Select a row to trace the highlighted pair in each window</div>
-  <div class="path-choices" role="group" aria-label="Trace one gradient through the two windows">
-    <button type="button" data-path="weight" aria-pressed="true">
-      <span>01 &nbsp; Weight gradient</span><span>∂L/∂w = (−0.5 × 2 + 0.5 × 1) / 2 = <b>−0.25</b></span>
-      <span>Follow the center weight w = 0.5. Its gradient depends on the two input values it multiplies.</span>
-    </button>
-    <button type="button" data-path="input" aria-pressed="false">
-      <span>02 &nbsp; Input gradient</span><span>∂L/∂x = (−0.5 × 0.5 + 0.5 × (−1)) / 2 = <b>−0.375</b></span>
-      <span>Follow the same input value x = 2. It meets a different filter weight in each window.</span>
-    </button>
-  </div>
-</div>
+<svg viewBox="0 0 600 148" style="width:100%;height:142px;display:block;" role="img" aria-label="Local backward step inside one Conv2d layer taking cached input x and upstream gradient g_out to emit weight gradient dL/dW down to AdamW and input gradient dL/dx left to the previous layer">
+  <defs>
+    <marker id="bpc-arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#8b94a3"/>
+    </marker>
+    <marker id="bpc-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4d7cff"/>
+    </marker>
+    <marker id="bpc-arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#39b89b"/>
+    </marker>
+  </defs>
+
+  <!-- Cached forward input x (top-left -> Conv2d) -->
+  <rect x="8" y="8" width="148" height="36" fill="#121418" stroke="#586070" stroke-width="1.2"/>
+  <text x="82" y="23" fill="#d4dae4" font-size="11" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Cached input x</text>
+  <text x="82" y="37" fill="#8b94a3" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">saved in forward()</text>
+  <path d="M 156 26 L 210 26" fill="none" stroke="#8b94a3" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#bpc-arr-gray)"/>
+
+  <!-- Center Conv2d node -->
+  <rect x="212" y="8" width="176" height="74" fill="#0b1530" stroke="#4d7cff" stroke-width="1.7"/>
+  <text x="300" y="39" fill="#ffffff" font-size="13.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Conv2d  (3×3 filter W)</text>
+  <text x="300" y="58" fill="#9ebbff" font-size="10.2" font-family="PT Mono, monospace" text-anchor="middle">shared across B × H × W</text>
+
+  <!-- Upstream gradient g_out (right -> Conv2d) -->
+  <rect x="444" y="20" width="148" height="50" fill="#111111" stroke="#4d7cff" stroke-width="1.4"/>
+  <text x="518" y="41" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Upstream error</text>
+  <text x="518" y="58" fill="#9ebbff" font-size="10.8" font-family="PT Mono, monospace" text-anchor="middle">g<tspan dy="2.5" font-size="8">out</tspan><tspan dy="-2.5"> = ∂L/∂y</tspan></text>
+  <path d="M 444 45 L 390 45" fill="none" stroke="#4d7cff" stroke-width="2.2" marker-end="url(#bpc-arr-blue)"/>
+
+  <!-- Output 1: Input gradient g_in (Conv2d -> left to prev layer, centered arrow!) -->
+  <g class="bp-path-input">
+    <path d="M 212 72 L 158 72" fill="none" stroke="#4d7cff" stroke-width="2.2" marker-end="url(#bpc-arr-blue)"/>
+    <rect x="8" y="52" width="148" height="42" fill="#091536" stroke="#4d7cff" stroke-width="1.4"/>
+    <text x="82" y="69" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">∂L/∂x  (to prev layer)</text>
+    <text x="82" y="85" fill="#9ebbff" font-size="9.6" font-family="PT Mono, monospace" text-anchor="middle">g<tspan dy="2" font-size="7.5">out</tspan><tspan dy="-2"> ∗ rot</tspan><tspan dy="2" font-size="7.5">180</tspan><tspan dy="-2">(W)</tspan></text>
+  </g>
+
+  <!-- Output 2: Weight gradient dL/dW (Conv2d -> down to AdamW) -->
+  <g class="bp-path-weight">
+    <path d="M 300 82 L 300 103" fill="none" stroke="#39b89b" stroke-width="2.2" marker-end="url(#bpc-arr-teal)"/>
+    <rect x="188" y="105" width="224" height="38" fill="#08241e" stroke="#39b89b" stroke-width="1.5"/>
+    <text x="300" y="122" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">∂L/∂W  (stored in .grad → AdamW)</text>
+    <text x="300" y="136" fill="#88dfcb" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">sum over all B × H × W pixels</text>
+  </g>
+</svg>
 ```
+</div>
+
+<div class="bp-conv-cards">
+<div class="bp-conv-card is-weight" data-conv-card="weight">
+<div class="bp-cc-head"><span class="is-teal">01 · WEIGHT GRADIENT → ADAMW</span><small>Weight sharing sums every pixel</small></div>
+<div class="bp-cc-eq">$$\dfrac{\partial\mathcal{L}}{\partial W_{u,v}} = \sum_{b=1}^{B}\sum_{y,x} g_{\text{out}}(b, y, x)\, x(b, y{+}u, x{+}v)$$</div>
+<div class="bp-cc-note">Every tumor &amp; background pixel across 32 slices votes into the same 3 × 3 filter entry.</div>
+</div>
+
+<div class="bp-conv-card is-input" data-conv-card="input">
+<div class="bp-cc-head"><span class="is-blue">02 · INPUT GRADIENT ← PREVIOUS LAYER</span><small>Transposed convolution</small></div>
+<div class="bp-cc-eq">$$\dfrac{\partial\mathcal{L}}{\partial \mathbf{x}} = \mathbf{g}_{\text{out}} \ast \operatorname{rot}_{180}(\mathbf{W})$$</div>
+<div class="bp-cc-note">Broadcasts each output pixel’s error back onto the 3 × 3 input patch that produced it.</div>
+</div>
+</div>
+</div>
+
+<div class="card specimen bp-ops-plate">
+<div class="bp-head">
+<div class="bp-kicker">ALL OTHER OPERATORS IN UNET.PY</div>
+<div class="bp-sub">Exact local backward rule</div>
+</div>
+
+<div class="bp-ops-list">
+<div class="bp-op-row">
+<div class="bp-op-name"><b>ReLU</b><span>max(0, a)</span></div>
+<div class="bp-op-body">
+<div class="bp-op-eq">$g_{\text{in}} = g_{\text{out}} \cdot \mathbf{1}[\,a > 0\,]$</div>
+<p>Binary gate: passes error unchanged on active features, zeroes inactive ones.</p>
+</div>
+</div>
+
+<div class="bp-op-row">
+<div class="bp-op-name"><b>BatchNorm2d</b><span>scale &amp; shift</span></div>
+<div class="bp-op-body">
+<div class="bp-op-eq">scales by $\gamma / \sigma_B$ + batch stats</div>
+<p>Normalizes gradient magnitudes across shallow 16-ch and deep 256-ch blocks.</p>
+</div>
+</div>
+
+<div class="bp-op-row">
+<div class="bp-op-name"><b>MaxPool2d</b><span>2 × 2 down</span></div>
+<div class="bp-op-body">
+<div class="bp-op-eq">$g_{\text{in}}[\text{argmax}] = g_{\text{out}},\;\; 0\text{ else}$</div>
+<p>Sparse router: sends error only to the single winning pixel per 2 × 2 window.</p>
+</div>
+</div>
+
+<div class="bp-op-row">
+<div class="bp-op-name"><b>UpConv</b><span>ConvTranspose2d</span></div>
+<div class="bp-op-body">
+<div class="bp-op-eq">strided 2 × 2 conv of $\mathbf{g}_{\text{out}}$</div>
+<p>Exact adjoint of upsampling: folds decoder error back to half resolution.</p>
+</div>
+</div>
+
+<div class="bp-op-row is-highlight">
+<div class="bp-op-name"><b>Concat + Drop</b><span>skip &amp; bottleneck</span></div>
+<div class="bp-op-body">
+<div class="bp-op-eq">split $[\mathbf{g}_{\text{skip}}, \mathbf{g}_{\text{up}}]$ · mask dropped ch</div>
+<p>Splits channels back into skip &amp; deep paths; dropped bottleneck channels get 0.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
 
 ::: {.choice}
-**Two destinations** The optimizer uses the weight gradient to update the filter. The input gradient carries the loss signal back to the layer that produced this feature map.
+**Bridge to Slide IV.06 (`train.py`)** Chain these six local rules from the 1 × 1 head back to `Enc 1` — `loss.backward()` finishes with exact $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ ready for *AdamW* to step.
 :::
 
 ::: {.notes}
-Start again at w = 0.5. Move the filter one column to the right. The 3 × 4 feature map, one 3 × 3 filter, stride 1 and no padding give two output positions. The dim column is outside the current window. Only three filter entries are nonzero. For A the logit is 0 × 0.5 + 1 × (−1) + 2 × 0.5 = 0. For B it is 3 × 0.5 + 2 × (−1) + 1 × 0.5 = 0. Sigmoid gives 0.5 in both positions.
+Zooming inside a single layer reveals why backpropagation is simple and modular: every operator only needs its own local derivative, the upstream gradient g_out arriving from the right, and whatever it cached during forward().
 
-First track the center weight w = 0.5. For every multiplication, the derivative with respect to one factor is the other factor. The input underneath w is 2 in A and 1 in B. A contributes −1, as on the preceding slide. B contributes +0.5. The shared weight affects both pixels. Their mean contribution is −0.25.
+Take Conv2d — which accounts for all 19 learned convolution layers in unet.py. Every Conv2d backward call produces two distinct gradients:
+First, the weight gradient dL/dW goes to AdamW. Because the same 3x3 kernel slides across every spatial pixel and all 32 slices in the batch, weight sharing means every location votes by summing g_out times the matching cached input patch x.
+Second, the input gradient dL/dx passes error backward to the previous layer. Mathematically, it is a convolution of g_out with the 180-degree rotated kernel — distributing each output error back onto the 3x3 input patch that caused it.
 
-Select Input gradient. The same input x = 2 now stays in place. In A it multiplies the center weight +0.5. In B it multiplies the left weight −1. Multiply each by the corresponding pixel gradient and average. The result, −0.375, tells the previous layer how changing that feature would affect the loss.
-
-Generally, multiply along each path and add over paths. A weight accumulates contributions over spatial positions and batch items. An input collects contributions from every covering output and output channel. The division by two comes from our mean BCE. In the full model, autograd includes loss normalization once and passes the resulting gradients through the output head and all earlier layers. The illustrative filter produces logits directly. The trained U-Net uses padded 3 × 3 filters inside its blocks and a 1 × 1 output head.
+Every other operator in unet.py follows the exact same local pattern shown on the right: ReLU is a binary gate using the saved sign mask; BatchNorm rescales gradients by gamma over batch std; MaxPool2d routes each gradient entry back only to the single winning argmax pixel; ConvTranspose2d downsamples the gradient via a strided conv; and torch.cat splits the channel gradient into g_skip and g_up, while Dropout2d zeroes gradients on channels dropped during training. Together, chaining these six local rules is all PyTorch autograd does during loss.backward().
 :::
 
 ## Optimization step: *AdamW* {#training data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="06 / AdamW optimization"}

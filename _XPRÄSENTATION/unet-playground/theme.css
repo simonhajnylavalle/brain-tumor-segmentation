@@ -3115,181 +3115,305 @@
   text-align: center;
 }
 
-/* Slides IV.04–05 share an example and the same left-to-right geometry. */
-.slope-lab {
-  display: grid;
-  grid-template-columns: 1.8fr 1fr;
-  gap: 35px;
-  margin-top: 22px;
+/* Slides IV.04–05: Reverse-mode U-Net backprop & local operator gradients */
+.reveal .slides .bp-shell {
+  padding: 11px 16px 9px;
+  margin: 0;
+  border-left: 3px solid var(--ikb-bright);
 }
-.slope-steps, .conv-window {
-  padding: 20px 24px;
-  background: var(--box);
-  color: var(--on-black);
-}
-.slope-label {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font: 13px/1.3 var(--font-mono);
-  padding-bottom: 11px;
-  border-bottom: 1px solid var(--box-rule-hi);
-}
-.slope-label span:first-child {
-  text-transform: uppercase;
-  letter-spacing: .05em;
-}
-.slope-label span:last-child { color: var(--on-black-text); }
-.slope-label.backward {
-  color: #9cbaff;
-  margin-top: 22px;
-}
-.slope-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 38px;
-  padding: 16px 0 5px;
-  text-align: center;
-}
-.slope-row > div { position: relative; }
-.slope-row > div:not(:last-child)::after {
-  position: absolute;
-  content: "→";
-  right: -32px;
-  top: 29px;
-  font: 27px var(--font-sans);
-}
-.slope-row.reverse > div:not(:last-child)::after { content: "←"; color: #9cbaff; }
-.slope-row span { font-size: 15px; color: var(--on-black-text); }
-.slope-row > div > div { font: italic 20px/1.4 var(--font-serif); margin: 3px 0 7px; }
-.slope-row output { display: block; font: 29px/1.1 var(--font-mono); }
-.slope-row.reverse output { color: #9cbaff; }
-.slope-plot { padding-top: 8px; }
-.slope-control, .slope-key {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.slope-control label { font-size: 20px; font-weight: 600; }
-.slope-control output { font: 21px var(--font-mono); color: var(--ikb); }
-.slope-control button {
-  color: var(--ikb);
-  border: 1px solid var(--rule);
-  background: white;
-  cursor: pointer;
-  font: 500 14px var(--font-sans);
-  padding: 5px 15px;
-}
-.slope-control button:hover { border-color: var(--ikb); }
-#pixel-weight {
-  display: block;
-  width: 100%;
-  margin: 15px 0 5px;
-  accent-color: var(--ikb);
-  cursor: ew-resize;
-}
-.slope-plot [hidden] { display: none; }
-#slope-detail > div {
-  margin: 15px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--rule);
-}
-#slope-detail span { font: 16px var(--font-sans); }
-#slope-detail > div > div { margin-top: 4px; font: 21px/1.4 var(--font-serif); }
-#slope-detail output { font: 18px var(--font-mono); color: var(--ikb); }
-.slope-plot svg { display: block; width: 100%; }
-.plot-guides { fill: none; stroke: #dedede; }
-.plot-axes { stroke: #777; }
-.plot-ticks { fill: #555; font: 13px var(--font-mono); }
-.slope-key {
-  margin-top: 7px;
-  font-size: 15px;
-}
-.slope-key span::before {
-  display: inline-block;
-  margin: 0 7px 4px 0;
-  width: 28px;
-  border-top: 2px solid var(--ikb);
-  content: "";
-}
-.slope-key span:last-child::before { border-top: 2px dashed var(--ink); }
-.slope-explanation {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 44px;
-  margin-top: 30px;
-}
-.slope-explanation > div {
-  border-top: 1px solid var(--ink);
-  padding-top: 12px;
-}
-#chain-rule .slope-explanation h3 { font-size: 19px; margin-bottom: 8px; }
-#chain-rule .slope-explanation p { font-size: 17px; }
-#chain-rule .slope-explanation b { color: var(--ikb); font: 16px var(--font-mono); }
 
-#conv-slope { margin-top: 20px; }
-.window-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.kernel-path {
-  display: grid;
-  grid-template-columns: 164px 123px 1fr;
-  gap: 27px;
-  margin: 16px 0 14px;
-  align-items: start;
-}
-.kernel-path small {
-  display: block;
-  font: 14px/1.25 var(--font-sans);
+.bp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 7px;
   margin-bottom: 8px;
-  color: var(--on-black-text);
+  border-bottom: 1px solid #262626;
 }
-.mini-input, .mini-filter {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, 41px);
-  font: 16px var(--font-mono);
+
+.bp-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--on-black-muted);
 }
-.mini-filter { grid-template-columns: repeat(3, 41px); }
-.mini-input span, .mini-filter span {
-  height: 41px;
+
+.bp-sub {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 12.2px;
+  color: var(--ikb-bright);
+}
+
+.bp-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.bp-tab {
+  font-family: var(--font-mono);
+  font-size: 10.2px;
+  letter-spacing: 0.04em;
+  padding: 3px 9px;
+  background: #101216;
+  color: #aeb7c6;
+  border: 1px solid #2d323d;
+  cursor: pointer;
+  transition: color 0.14s, border-color 0.14s, background 0.14s;
+}
+
+.bp-tab:hover {
+  color: #ffffff;
+  border-color: var(--ikb-bright);
+}
+
+.bp-tab.active,
+.bp-tab[aria-pressed="true"] {
+  background: #0d1d47;
+  color: #ffffff;
+  border-color: var(--ikb-bright);
+}
+
+/* Interactive dimming on Slide IV.04 (#bp-unet) */
+#bp-unet .bp-layer-fwd,
+#bp-unet .bp-layer-bwd {
+  transition: opacity 0.18s ease;
+}
+
+#bp-unet[data-mode="fwd"] .bp-layer-bwd {
+  opacity: 0.12;
+}
+
+#bp-unet[data-mode="fwd"] .bp-layer-fwd path,
+#bp-unet[data-mode="fwd"] .bp-layer-fwd line {
+  stroke: #d4dce8;
+  stroke-width: 1.9;
+}
+
+#bp-unet[data-mode="bwd"] .bp-layer-fwd {
+  opacity: 0.14;
+}
+
+.bp-notes-3 {
   display: grid;
-  place-items: center;
-  border: 1px solid var(--box);
-  background: #303030;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.bp-notes-3 > div {
+  border-top: 1.5px solid var(--ink);
+  padding-top: 9px;
+}
+
+.reveal .slides .bp-notes-3 h3 {
+  font-size: 14.8px;
+  margin: 0 0 5px;
+  color: var(--ink);
+}
+
+.reveal .slides .bp-notes-3 p {
+  font-size: 14px;
+  line-height: 1.42;
+  color: var(--text);
+  margin: 0 !important;
+}
+
+/* Slide IV.05: Two-column local gradient plates (#bp-local) */
+.bp-local-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+  min-height: 468px;
+  margin-top: 6px;
+}
+
+.reveal .slides .bp-conv-plate,
+.reveal .slides .bp-ops-plate {
+  padding: 12px 16px 14px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
 }
-.kernel-path .traced { background: var(--ikb); outline: 2px solid #a9c6ff; outline-offset: -2px; }
-.kernel-path .outside { background: var(--box); color: #868686; }
-.window-math { font: 18px/1.55 var(--font-serif); }
-.window-math small:nth-of-type(2) { margin-top: 20px; }
-#conv-slope .window-math b { color: #a8c2ff; }
-.path-label { font-size: 16px; color: #b6ccff; }
-.path-prompt { color: var(--muted); font: 14px var(--font-sans); margin: 19px 0 8px; }
-.path-choices { border-top: 1px solid var(--ink); }
-.path-choices button {
-  display: grid;
-  align-items: center;
-  text-align: left;
-  grid-template-columns: 212px 505px 1fr;
-  width: 100%;
-  min-height: 78px;
-  padding: 10px 16px;
-  background: white;
-  border: 0;
-  border-bottom: 1px solid var(--rule);
-  border-left: 4px solid transparent;
-  font: 16px/1.34 var(--font-sans);
-  color: var(--text);
+
+.reveal .slides .bp-conv-plate {
+  border-left: 3px solid var(--ikb-bright);
+}
+
+.reveal .slides .bp-ops-plate {
+  border-left: 3px solid #484848;
+}
+
+.bp-conv-svg {
+  margin: 4px 0 10px;
+  flex-shrink: 0;
+}
+
+.bp-conv-cards {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 1;
+}
+
+.bp-conv-card {
+  background: #0b0d11;
+  border: 1px solid #242833;
+  border-left: 2.5px solid #484848;
+  padding: 11px 14px 10px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   cursor: pointer;
+  transition: opacity 0.18s ease, border-color 0.18s ease, background 0.18s ease;
 }
-.path-choices button[aria-pressed=true] {
-  border-left-color: var(--ikb);
-  background: var(--ikb-tint);
+
+.bp-conv-card.is-weight {
+  border-left-color: #39b89b;
 }
-.path-choices button:hover { border-left-color: var(--ikb); }
-.path-choices button span:first-child { font-size: 17px; font-weight: 600; }
-.path-choices button[aria-pressed=true] span:first-child,
-#conv-slope .path-choices button b { color: var(--ikb); }
-.path-choices button span:nth-child(2) { font: 20px var(--font-serif); }
+
+.bp-conv-card.is-input {
+  border-left-color: #4d7cff;
+}
+
+.bp-conv-card:hover {
+  background: #101521;
+}
+
+.bp-cc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.bp-cc-head span {
+  font-family: var(--font-mono);
+  font-size: 10.2px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.bp-cc-head span.is-teal { color: #39b89b; }
+.bp-cc-head span.is-blue { color: #6e95ff; }
+
+.bp-cc-head small {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 12.4px;
+  color: var(--on-black-muted);
+}
+
+.reveal .slides .bp-cc-eq {
+  color: #ffffff;
+  font-size: 16.5px;
+  line-height: 1.25;
+  text-align: center;
+  padding: 4px 0;
+}
+
+.reveal .slides .bp-cc-eq p {
+  margin: 0 !important;
+  color: #ffffff;
+}
+
+.bp-cc-note {
+  font-size: 12.6px;
+  line-height: 1.34;
+  color: var(--on-black-text);
+}
+
+/* Interactive focus dimming on Slide IV.05 (#bp-local) */
+#bp-local .bp-path-weight,
+#bp-local .bp-path-input {
+  transition: opacity 0.18s ease;
+}
+
+#bp-local[data-focus="weight"] .bp-path-input,
+#bp-local[data-focus="weight"] .bp-conv-card.is-input {
+  opacity: 0.25;
+}
+
+#bp-local[data-focus="input"] .bp-path-weight,
+#bp-local[data-focus="input"] .bp-conv-card.is-weight {
+  opacity: 0.25;
+}
+
+/* Right monolith: 5 other operators in unet.py */
+.bp-ops-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.bp-op-row {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid #20242d;
+}
+
+.bp-op-row:first-child {
+  padding-top: 4px;
+}
+
+.bp-op-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+
+.bp-op-row.is-highlight {
+  background: rgba(57, 184, 155, 0.08);
+  padding: 10px 8px 10px 8px;
+  margin: 0 -8px 0 -8px;
+  border-left: 2px solid #39b89b;
+}
+
+.bp-op-name b {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 14.2px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.bp-op-name span {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10.2px;
+  color: var(--on-black-muted);
+  margin-top: 2px;
+}
+
+.bp-op-eq {
+  font-size: 14px;
+  color: #9ebbff;
+  line-height: 1.25;
+  margin-bottom: 4px;
+}
+
+.bp-op-row.is-highlight .bp-op-eq {
+  color: #7ee3cc;
+}
+
+.reveal .slides .bp-op-body p {
+  font-size: 12.6px;
+  line-height: 1.35;
+  color: var(--on-black-text);
+  margin: 0 !important;
+}
 
 /* Slide V.02: Patient-level 3D evaluation — clean 2x2 metric matrix (no thick borders) */
 .inf-grid {
@@ -3712,12 +3836,12 @@ canvas.thresh-canvas {
   background: var(--box);
   color: var(--on-black);
   padding: 44px 0 18px;
-  margin-top: 16px;
+  margin-top: 14px;
   text-align: center;
 }
 #why-unet .trace-skip {
   position: absolute;
-  top: 22px;
+  top: 21px;
   left: 30%;
   width: 40%;
   height: 20px;
@@ -3765,42 +3889,40 @@ canvas.thresh-canvas {
   object-fit: contain;
 }
 #why-unet figcaption {
-  font: 600 16px/1.3 var(--font-sans);
+  font: 600 15.5px/1.3 var(--font-sans);
   color: var(--on-black);
 }
 #why-unet figcaption small {
   display: block;
-  margin-top: 5px;
-  font: 13px/1.2 var(--font-mono);
+  margin-top: 4px;
+  font: 12.5px/1.2 var(--font-mono);
   color: var(--on-black-text);
 }
 #why-unet .trace-caption {
-  margin: 9px 0 25px;
+  margin: 9px 0 26px;
   font: 12px/1.3 var(--font-mono);
   color: var(--muted);
 }
-#why-unet .unet-tradeoffs {
+#why-unet .why-trace-read {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 44px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  align-items: start;
 }
-#why-unet .unet-tradeoffs > div {
-  border-top: 1px solid var(--ink);
+#why-unet .why-trace-read > div {
+  border-top: 1.5px solid var(--ink);
   padding-top: 11px;
 }
-#why-unet .unet-tradeoffs h3 {
-  margin-bottom: 8px;
-  font-size: 19px;
-}
-#why-unet .unet-tradeoffs p {
+#why-unet .why-trace-read h3 {
   font-size: 16px;
-  line-height: 1.36;
+  margin: 0 0 7px;
+  color: var(--ink);
 }
-#why-unet .unet-math {
-  margin: 12px 0;
-  font: 18px/1.4 var(--font-mono);
+#why-unet .why-trace-read p {
+  font-size: 14.8px;
+  line-height: 1.44;
+  color: var(--text);
 }
-#why-unet .unet-math b { color: var(--ikb); }
 
 #why-unet .choice a,
 #takeaways .next-studies a {

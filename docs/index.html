@@ -3221,179 +3221,259 @@ color: var(--on-black-muted);
 text-align: center;
 }
 
-.slope-lab {
-display: grid;
-grid-template-columns: 1.8fr 1fr;
-gap: 35px;
-margin-top: 22px;
+.reveal .slides .bp-shell {
+padding: 11px 16px 9px;
+margin: 0;
+border-left: 3px solid var(--ikb-bright);
 }
-.slope-steps, .conv-window {
-padding: 20px 24px;
-background: var(--box);
-color: var(--on-black);
-}
-.slope-label {
+.bp-head {
 display: flex;
-align-items: baseline;
 justify-content: space-between;
-font: 13px/1.3 var(--font-mono);
-padding-bottom: 11px;
-border-bottom: 1px solid var(--box-rule-hi);
-}
-.slope-label span:first-child {
-text-transform: uppercase;
-letter-spacing: .05em;
-}
-.slope-label span:last-child { color: var(--on-black-text); }
-.slope-label.backward {
-color: #9cbaff;
-margin-top: 22px;
-}
-.slope-row {
-display: grid;
-grid-template-columns: repeat(3, 1fr);
-gap: 38px;
-padding: 16px 0 5px;
-text-align: center;
-}
-.slope-row > div { position: relative; }
-.slope-row > div:not(:last-child)::after {
-position: absolute;
-content: "→";
-right: -32px;
-top: 29px;
-font: 27px var(--font-sans);
-}
-.slope-row.reverse > div:not(:last-child)::after { content: "←"; color: #9cbaff; }
-.slope-row span { font-size: 15px; color: var(--on-black-text); }
-.slope-row > div > div { font: italic 20px/1.4 var(--font-serif); margin: 3px 0 7px; }
-.slope-row output { display: block; font: 29px/1.1 var(--font-mono); }
-.slope-row.reverse output { color: #9cbaff; }
-.slope-plot { padding-top: 8px; }
-.slope-control, .slope-key {
-display: flex;
 align-items: center;
-justify-content: space-between;
-}
-.slope-control label { font-size: 20px; font-weight: 600; }
-.slope-control output { font: 21px var(--font-mono); color: var(--ikb); }
-.slope-control button {
-color: var(--ikb);
-border: 1px solid var(--rule);
-background: white;
-cursor: pointer;
-font: 500 14px var(--font-sans);
-padding: 5px 15px;
-}
-.slope-control button:hover { border-color: var(--ikb); }
-#pixel-weight {
-display: block;
-width: 100%;
-margin: 15px 0 5px;
-accent-color: var(--ikb);
-cursor: ew-resize;
-}
-.slope-plot [hidden] { display: none; }
-#slope-detail > div {
-margin: 15px 0 0;
-padding-top: 8px;
-border-top: 1px solid var(--rule);
-}
-#slope-detail span { font: 16px var(--font-sans); }
-#slope-detail > div > div { margin-top: 4px; font: 21px/1.4 var(--font-serif); }
-#slope-detail output { font: 18px var(--font-mono); color: var(--ikb); }
-.slope-plot svg { display: block; width: 100%; }
-.plot-guides { fill: none; stroke: #dedede; }
-.plot-axes { stroke: #777; }
-.plot-ticks { fill: #555; font: 13px var(--font-mono); }
-.slope-key {
-margin-top: 7px;
-font-size: 15px;
-}
-.slope-key span::before {
-display: inline-block;
-margin: 0 7px 4px 0;
-width: 28px;
-border-top: 2px solid var(--ikb);
-content: "";
-}
-.slope-key span:last-child::before { border-top: 2px dashed var(--ink); }
-.slope-explanation {
-display: grid;
-grid-template-columns: 1fr 1fr;
-gap: 44px;
-margin-top: 30px;
-}
-.slope-explanation > div {
-border-top: 1px solid var(--ink);
-padding-top: 12px;
-}
-#chain-rule .slope-explanation h3 { font-size: 19px; margin-bottom: 8px; }
-#chain-rule .slope-explanation p { font-size: 17px; }
-#chain-rule .slope-explanation b { color: var(--ikb); font: 16px var(--font-mono); }
-#conv-slope { margin-top: 20px; }
-.window-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.kernel-path {
-display: grid;
-grid-template-columns: 164px 123px 1fr;
-gap: 27px;
-margin: 16px 0 14px;
-align-items: start;
-}
-.kernel-path small {
-display: block;
-font: 14px/1.25 var(--font-sans);
+gap: 12px;
+padding-bottom: 7px;
 margin-bottom: 8px;
-color: var(--on-black-text);
+border-bottom: 1px solid #262626;
 }
-.mini-input, .mini-filter {
-position: relative;
-display: grid;
-grid-template-columns: repeat(4, 41px);
-font: 16px var(--font-mono);
+.bp-kicker {
+font-family: var(--font-mono);
+font-size: 10px;
+letter-spacing: 0.1em;
+text-transform: uppercase;
+color: var(--on-black-muted);
 }
-.mini-filter { grid-template-columns: repeat(3, 41px); }
-.mini-input span, .mini-filter span {
-height: 41px;
+.bp-sub {
+font-family: var(--font-serif);
+font-style: italic;
+font-size: 12.2px;
+color: var(--ikb-bright);
+}
+.bp-tabs {
+display: flex;
+gap: 6px;
+}
+.bp-tab {
+font-family: var(--font-mono);
+font-size: 10.2px;
+letter-spacing: 0.04em;
+padding: 3px 9px;
+background: #101216;
+color: #aeb7c6;
+border: 1px solid #2d323d;
+cursor: pointer;
+transition: color 0.14s, border-color 0.14s, background 0.14s;
+}
+.bp-tab:hover {
+color: #ffffff;
+border-color: var(--ikb-bright);
+}
+.bp-tab.active,
+.bp-tab[aria-pressed="true"] {
+background: #0d1d47;
+color: #ffffff;
+border-color: var(--ikb-bright);
+}
+
+#bp-unet .bp-layer-fwd,
+#bp-unet .bp-layer-bwd {
+transition: opacity 0.18s ease;
+}
+#bp-unet[data-mode="fwd"] .bp-layer-bwd {
+opacity: 0.12;
+}
+#bp-unet[data-mode="fwd"] .bp-layer-fwd path,
+#bp-unet[data-mode="fwd"] .bp-layer-fwd line {
+stroke: #d4dce8;
+stroke-width: 1.9;
+}
+#bp-unet[data-mode="bwd"] .bp-layer-fwd {
+opacity: 0.14;
+}
+.bp-notes-3 {
 display: grid;
-place-items: center;
-border: 1px solid var(--box);
-background: #303030;
+grid-template-columns: repeat(3, minmax(0, 1fr));
+gap: 24px;
+margin-top: 16px;
+}
+.bp-notes-3 > div {
+border-top: 1.5px solid var(--ink);
+padding-top: 9px;
+}
+.reveal .slides .bp-notes-3 h3 {
+font-size: 14.8px;
+margin: 0 0 5px;
+color: var(--ink);
+}
+.reveal .slides .bp-notes-3 p {
+font-size: 14px;
+line-height: 1.42;
+color: var(--text);
+margin: 0 !important;
+}
+
+.bp-local-grid {
+display: grid;
+grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+gap: 18px;
+align-items: stretch;
+min-height: 468px;
+margin-top: 6px;
+}
+.reveal .slides .bp-conv-plate,
+.reveal .slides .bp-ops-plate {
+padding: 12px 16px 14px;
+margin: 0;
+display: flex;
+flex-direction: column;
 box-sizing: border-box;
 }
-.kernel-path .traced { background: var(--ikb); outline: 2px solid #a9c6ff; outline-offset: -2px; }
-.kernel-path .outside { background: var(--box); color: #868686; }
-.window-math { font: 18px/1.55 var(--font-serif); }
-.window-math small:nth-of-type(2) { margin-top: 20px; }
-#conv-slope .window-math b { color: #a8c2ff; }
-.path-label { font-size: 16px; color: #b6ccff; }
-.path-prompt { color: var(--muted); font: 14px var(--font-sans); margin: 19px 0 8px; }
-.path-choices { border-top: 1px solid var(--ink); }
-.path-choices button {
-display: grid;
-align-items: center;
-text-align: left;
-grid-template-columns: 212px 505px 1fr;
-width: 100%;
-min-height: 78px;
-padding: 10px 16px;
-background: white;
-border: 0;
-border-bottom: 1px solid var(--rule);
-border-left: 4px solid transparent;
-font: 16px/1.34 var(--font-sans);
-color: var(--text);
+.reveal .slides .bp-conv-plate {
+border-left: 3px solid var(--ikb-bright);
+}
+.reveal .slides .bp-ops-plate {
+border-left: 3px solid #484848;
+}
+.bp-conv-svg {
+margin: 4px 0 10px;
+flex-shrink: 0;
+}
+.bp-conv-cards {
+display: flex;
+flex-direction: column;
+justify-content: space-between;
+gap: 10px;
+flex: 1;
+}
+.bp-conv-card {
+background: #0b0d11;
+border: 1px solid #242833;
+border-left: 2.5px solid #484848;
+padding: 11px 14px 10px;
+flex: 1;
+display: flex;
+flex-direction: column;
+justify-content: space-between;
 cursor: pointer;
+transition: opacity 0.18s ease, border-color 0.18s ease, background 0.18s ease;
 }
-.path-choices button[aria-pressed=true] {
-border-left-color: var(--ikb);
-background: var(--ikb-tint);
+.bp-conv-card.is-weight {
+border-left-color: #39b89b;
 }
-.path-choices button:hover { border-left-color: var(--ikb); }
-.path-choices button span:first-child { font-size: 17px; font-weight: 600; }
-.path-choices button[aria-pressed=true] span:first-child,
-#conv-slope .path-choices button b { color: var(--ikb); }
-.path-choices button span:nth-child(2) { font: 20px var(--font-serif); }
+.bp-conv-card.is-input {
+border-left-color: #4d7cff;
+}
+.bp-conv-card:hover {
+background: #101521;
+}
+.bp-cc-head {
+display: flex;
+justify-content: space-between;
+align-items: baseline;
+gap: 8px;
+margin-bottom: 4px;
+}
+.bp-cc-head span {
+font-family: var(--font-mono);
+font-size: 10.2px;
+letter-spacing: 0.08em;
+text-transform: uppercase;
+font-weight: 600;
+}
+.bp-cc-head span.is-teal { color: #39b89b; }
+.bp-cc-head span.is-blue { color: #6e95ff; }
+.bp-cc-head small {
+font-family: var(--font-serif);
+font-style: italic;
+font-size: 12.4px;
+color: var(--on-black-muted);
+}
+.reveal .slides .bp-cc-eq {
+color: #ffffff;
+font-size: 16.5px;
+line-height: 1.25;
+text-align: center;
+padding: 4px 0;
+}
+.reveal .slides .bp-cc-eq p {
+margin: 0 !important;
+color: #ffffff;
+}
+.bp-cc-note {
+font-size: 12.6px;
+line-height: 1.34;
+color: var(--on-black-text);
+}
+
+#bp-local .bp-path-weight,
+#bp-local .bp-path-input {
+transition: opacity 0.18s ease;
+}
+#bp-local[data-focus="weight"] .bp-path-input,
+#bp-local[data-focus="weight"] .bp-conv-card.is-input {
+opacity: 0.25;
+}
+#bp-local[data-focus="input"] .bp-path-weight,
+#bp-local[data-focus="input"] .bp-conv-card.is-weight {
+opacity: 0.25;
+}
+
+.bp-ops-list {
+display: flex;
+flex-direction: column;
+flex: 1;
+justify-content: space-between;
+}
+.bp-op-row {
+display: grid;
+grid-template-columns: 128px minmax(0, 1fr);
+gap: 12px;
+align-items: center;
+padding: 10px 0;
+border-bottom: 1px solid #20242d;
+}
+.bp-op-row:first-child {
+padding-top: 4px;
+}
+.bp-op-row:last-child {
+border-bottom: 0;
+padding-bottom: 4px;
+}
+.bp-op-row.is-highlight {
+background: rgba(57, 184, 155, 0.08);
+padding: 10px 8px 10px 8px;
+margin: 0 -8px 0 -8px;
+border-left: 2px solid #39b89b;
+}
+.bp-op-name b {
+display: block;
+font-family: var(--font-sans);
+font-size: 14.2px;
+font-weight: 600;
+color: #ffffff;
+line-height: 1.2;
+}
+.bp-op-name span {
+display: block;
+font-family: var(--font-mono);
+font-size: 10.2px;
+color: var(--on-black-muted);
+margin-top: 2px;
+}
+.bp-op-eq {
+font-size: 14px;
+color: #9ebbff;
+line-height: 1.25;
+margin-bottom: 4px;
+}
+.bp-op-row.is-highlight .bp-op-eq {
+color: #7ee3cc;
+}
+.reveal .slides .bp-op-body p {
+font-size: 12.6px;
+line-height: 1.35;
+color: var(--on-black-text);
+margin: 0 !important;
+}
 
 .inf-grid {
 display: grid;
@@ -3758,12 +3838,12 @@ grid-template-columns: repeat(5, 1fr);
 background: var(--box);
 color: var(--on-black);
 padding: 44px 0 18px;
-margin-top: 16px;
+margin-top: 14px;
 text-align: center;
 }
 #why-unet .trace-skip {
 position: absolute;
-top: 22px;
+top: 21px;
 left: 30%;
 width: 40%;
 height: 20px;
@@ -3811,42 +3891,40 @@ margin: 0 auto 11px;
 object-fit: contain;
 }
 #why-unet figcaption {
-font: 600 16px/1.3 var(--font-sans);
+font: 600 15.5px/1.3 var(--font-sans);
 color: var(--on-black);
 }
 #why-unet figcaption small {
 display: block;
-margin-top: 5px;
-font: 13px/1.2 var(--font-mono);
+margin-top: 4px;
+font: 12.5px/1.2 var(--font-mono);
 color: var(--on-black-text);
 }
 #why-unet .trace-caption {
-margin: 9px 0 25px;
+margin: 9px 0 26px;
 font: 12px/1.3 var(--font-mono);
 color: var(--muted);
 }
-#why-unet .unet-tradeoffs {
+#why-unet .why-trace-read {
 display: grid;
-grid-template-columns: 1fr 1fr;
-gap: 44px;
+grid-template-columns: repeat(3, minmax(0, 1fr));
+gap: 28px;
+align-items: start;
 }
-#why-unet .unet-tradeoffs > div {
-border-top: 1px solid var(--ink);
+#why-unet .why-trace-read > div {
+border-top: 1.5px solid var(--ink);
 padding-top: 11px;
 }
-#why-unet .unet-tradeoffs h3 {
-margin-bottom: 8px;
-font-size: 19px;
-}
-#why-unet .unet-tradeoffs p {
+#why-unet .why-trace-read h3 {
 font-size: 16px;
-line-height: 1.36;
+margin: 0 0 7px;
+color: var(--ink);
 }
-#why-unet .unet-math {
-margin: 12px 0;
-font: 18px/1.4 var(--font-mono);
+#why-unet .why-trace-read p {
+font-size: 14.8px;
+line-height: 1.44;
+color: var(--text);
 }
-#why-unet .unet-math b { color: var(--ikb); }
 #why-unet .choice a,
 #takeaways .next-studies a {
 color: var(--ikb);
@@ -4941,8 +5019,8 @@ RQ1: Does FLAIR + T1gd outperform single-modality MRI?<br>RQ2: Do Soft Dice &amp
       <li><span class="idx">01</span><a href="#/logits-sigmoid">Logits, sigmoid &amp; masks</a></li>
       <li><span class="idx">02</span><a href="#/bce-loss">Binary cross-entropy</a></li>
       <li><span class="idx">03</span><a href="#/objective">Soft Dice &amp; Hybrid</a></li>
-      <li><span class="idx">04</span><a href="#/chain-rule">Backpropagation</a></li>
-      <li><span class="idx">05</span><a href="#/backprop-conv">Backprop in conv</a></li>
+      <li><span class="idx">04</span><a href="#/chain-rule">Backprop in the U-Net</a></li>
+      <li><span class="idx">05</span><a href="#/backprop-conv">Local layer gradients</a></li>
       <li><span class="idx">06</span><a href="#/training">AdamW optimization</a></li>
       <li><span class="idx">07</span><a href="#/cosine-lr">Cosine LR &amp; gap</a></li>
     </ol>
@@ -7192,65 +7270,216 @@ Equal 1 : 1 sum pairing BCE’s pixel calibration with Soft Dice’s imbalance-r
 <p><strong>Hybrid gradient</strong> PyTorch adds the BCE and Soft Dice gradients at each logit. The relative loss values alone do not tell us how much each term contributes to the update.</p>
 </div>
 </section>
-<section id="chain-rule" class="slide level2" data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="04 / Backpropagation">
-<h2>Backpropagation for <em>one tumor pixel</em></h2>
-<p>If we increase <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>w</mi><annotation encoding="application/x-tex">w</annotation></semantics></math>, will the loss rise or fall? In this example, the filter weight <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>w</mi><annotation encoding="application/x-tex">w</annotation></semantics></math> multiplies <strong>2</strong> at pixel A. The other terms sum to <strong>−1</strong>.</p>
-<div id="pixel-slope" class="slope-lab">
-  <div class="slope-steps">
-    <div class="slope-label"><span>01   Forward →</span><span>Pixel A · tumor · y = 1</span></div>
-    <div class="slope-row">
-      <div><span>Logit</span><div>z = 2w − 1</div><output data-bp="z">0.00</output></div>
-      <div><span>Tumor probability</span><div>p = σ(z)</div><output data-bp="p">0.500</output></div>
-      <div><span>Pixel loss (BCE)</span><div>ℓ = −ln(p)</div><output data-bp="loss">0.693</output></div>
-    </div>
-    <div class="slope-label backward"><span>02   Backward ←</span><span>Start at the loss and read left</span></div>
-    <div class="slope-row reverse">
-      <div><span>Weight gradient</span><div>∂ℓ/∂w = (p − 1) × 2</div><output data-bp="grad">−1.000</output></div>
-      <div><span>How w changes z</span><div>∂z/∂w = 2</div><output>2</output></div>
-      <div><span>How z changes loss</span><div>∂ℓ/∂z = p − 1</div><output data-bp="delta">−0.500</output></div>
+<section id="chain-rule" class="slide level2" data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="04 / Backprop in the U-Net">
+<h2>Backpropagation: <em>reverse-mode gradient flow in the U-Net</em></h2>
+<p>Starting from the logit error map <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝛅</mi><mo>=</mo><mi>∂</mi><mi>ℒ</mi><mi>/</mi><mi>∂</mi><mi>𝐳</mi></mrow><annotation encoding="application/x-tex">\boldsymbol{\delta} = \partial\mathcal{L}/\partial\mathbf{z}</annotation></semantics></math>, <code>loss.backward()</code> sweeps <em>once</em> in reverse to compute all <em>1.94M</em> weight gradients <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>∇</mi><mi>𝛉</mi></msub><mi>ℒ</mi></mrow><annotation encoding="application/x-tex">\nabla_{\boldsymbol{\theta}}\mathcal{L}</annotation></semantics></math>.</p>
+<div id="bp-unet" class="card specimen bp-shell" data-mode="all">
+  <div class="bp-head">
+    <div class="bp-kicker">AUTOGRAD GRAPH · UNET.FORWARD() ↔ LOSS.BACKWARD()</div>
+    <div class="bp-tabs" role="group" aria-label="Highlight forward cache or backward gradient flow">
+      <button type="button" class="bp-tab active" data-bp-mode="all" aria-pressed="true">Complete flow</button>
+      <button type="button" class="bp-tab" data-bp-mode="fwd" aria-pressed="false">1 · Forward (cache)</button>
+      <button type="button" class="bp-tab" data-bp-mode="bwd" aria-pressed="false">2 · Backward + skips</button>
     </div>
   </div>
-  <div class="slope-plot">
-    <div class="slope-control"><label for="pixel-weight">Weight <em>w</em> = <output data-bp="w">0.50</output></label><button type="button" data-bp="switch" aria-controls="slope-detail" aria-expanded="false">Show derivation</button><button type="button" data-bp="reset">Reset</button></div>
-    <input id="pixel-weight" type="range" min="-0.5" max="1.5" step="0.01" value="0.5" aria-label="Change the example filter weight">
-    <div data-bp="graph">
-    <svg viewbox="0 0 396 214" role="img" aria-label="Pixel loss falls as weight increases. The dashed line is the tangent at the selected weight.">
-      <defs><clippath id="tangent-clip"><rect x="39" y="15" width="342" height="166" /></clippath></defs>
-      <g class="plot-guides"><path d="M40 38H380 M40 109H380" /><path d="M40 15V180H380" class="plot-axes" /></g>
-      <g class="plot-ticks">
-        <text x="12" y="15">ℓ</text><text x="14" y="42">2</text><text x="14" y="113">1</text><text x="14" y="184">0</text>
-        <text x="40" y="201" text-anchor="middle">−0.5</text><text x="125" y="201" text-anchor="middle">0</text>
-        <text x="210" y="201" text-anchor="middle">0.5</text><text x="295" y="201" text-anchor="middle">1</text>
-        <text x="380" y="201" text-anchor="middle">1.5</text><text x="380" y="172">w</text>
+
+  <div class="bp-svg-wrap">
+    <svg viewbox="0 0 1124 296" style="width:100%;height:278px;display:block;" role="img" aria-label="U-Net reverse-mode backpropagation diagram showing forward activation caching left-to-right, backward gradient flow right-to-left from loss dL/dz, and skip-connection gradient highways summing g_deep + g_skip at each encoder block">
+      <defs>
+        <marker id="bp-arr-fwd" viewbox="0 0 10 10" refx="8" refy="5" markerwidth="5.5" markerheight="5.5" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c8594" />
+        </marker>
+        <marker id="bp-arr-bwd" viewbox="0 0 10 10" refx="8" refy="5" markerwidth="6" markerheight="6" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#4d7cff" />
+        </marker>
+        <marker id="bp-arr-skip" viewbox="0 0 10 10" refx="8" refy="5" markerwidth="6" markerheight="6" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#39b89b" />
+        </marker>
+        <marker id="bp-arr-err" viewbox="0 0 10 10" refx="8" refy="5" markerwidth="6" markerheight="6" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#f26d63" />
+        </marker>
+      </defs>
+
+      <!-- Top zone labels -->
+      <text x="190" y="15" fill="#9ba3b0" font-size="10.5" font-family="PT Mono, monospace" letter-spacing="1.2" text-anchor="middle">ENCODER · CACHE x, RELU, ARGMAX</text>
+      <text x="530" y="15" fill="#39b89b" font-size="11.5" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">4 skip connections = gradient highways (backward ←)</text>
+      <text x="866" y="15" fill="#9ba3b0" font-size="10.5" font-family="PT Mono, monospace" letter-spacing="1.2" text-anchor="middle">DECODER · SPLIT AT CONCAT</text>
+
+      <!-- FORWARD PASS ARROWS (subtle left -> right) -->
+      <g class="bp-layer-fwd">
+        <!-- Input -> Enc 1 -> Enc 2 -> Enc 3 -> Enc 4 -> Bottleneck -->
+        <path d="M 74 44 L 106 44" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)" />
+        <path d="M 152 67 L 152 86 L 178 86" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)" />
+        <path d="M 224 115 L 224 134 L 250 134" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)" />
+        <path d="M 296 163 L 296 182 L 322 182" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)" />
+        <path d="M 368 211 L 368 231 L 428 231" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)" />
+        <!-- Bottleneck -> Dec 4 -> Dec 3 -> Dec 2 -> Dec 1 -> Head -> Loss -->
+        <path d="M 632 231 L 692 231 L 692 213" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)" />
+        <path d="M 740 182 L 764 182 L 764 165" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)" />
+        <path d="M 812 134 L 836 134 L 836 117" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)" />
+        <path d="M 884 86 L 908 86 L 908 69" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)" />
+        <path d="M 956 44 L 980 44" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)" />
+        <path d="M 1038 44 L 1054 44" fill="none" stroke="#6c7585" stroke-width="1.35" marker-end="url(#bp-arr-fwd)" />
+        <!-- Faint forward skip lines (slightly above backward teal skips) -->
+        <line x1="200" y1="43" x2="858" y2="43" stroke="#3c4352" stroke-width="1" stroke-dasharray="3 4"></line>
+        <line x1="272" y1="91" x2="786" y2="91" stroke="#3c4352" stroke-width="1" stroke-dasharray="3 4"></line>
+        <line x1="344" y1="139" x2="714" y2="139" stroke="#3c4352" stroke-width="1" stroke-dasharray="3 4"></line>
+        <line x1="416" y1="186" x2="642" y2="186" stroke="#3c4352" stroke-width="1" stroke-dasharray="3 4"></line>
       </g>
-      <g clip-path="url(#tangent-clip)" fill="none">
-        <path data-bp="guide" stroke="#999" stroke-dasharray="3 3" />
-        <path data-bp="curve" stroke="#002fa7" stroke-width="3" />
-        <path data-bp="tangent" stroke="#111" stroke-width="2.2" stroke-dasharray="6 4" />
+
+      <!-- BACKWARD PASS: SKIP HIGHWAYS (luminous teal, right -> left) -->
+      <g class="bp-layer-bwd">
+        <line x1="858" y1="54" x2="213" y2="54" stroke="#39b89b" stroke-width="1.9" stroke-dasharray="6 4" marker-end="url(#bp-arr-skip)"></line>
+        <line x1="786" y1="102" x2="285" y2="102" stroke="#39b89b" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#bp-arr-skip)"></line>
+        <line x1="714" y1="150" x2="357" y2="150" stroke="#39b89b" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#bp-arr-skip)"></line>
+        <line x1="642" y1="196" x2="429" y2="196" stroke="#39b89b" stroke-width="1.45" stroke-dasharray="6 4" marker-end="url(#bp-arr-skip)"></line>
+
+        <!-- Skip sum badges (+) at each encoder junction -->
+        <g font-family="PT Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">
+          <circle cx="204" cy="54" r="7.5" fill="#0b2922" stroke="#39b89b" stroke-width="1.3"></circle>
+          <text x="204" y="58" fill="#39b89b">+</text>
+          <circle cx="276" cy="102" r="7.5" fill="#0b2922" stroke="#39b89b" stroke-width="1.3"></circle>
+          <text x="276" y="106" fill="#39b89b">+</text>
+          <circle cx="348" cy="150" r="7.5" fill="#0b2922" stroke="#39b89b" stroke-width="1.3"></circle>
+          <text x="348" y="154" fill="#39b89b">+</text>
+          <circle cx="420" cy="196" r="7.5" fill="#0b2922" stroke="#39b89b" stroke-width="1.3"></circle>
+          <text x="420" y="200" fill="#39b89b">+</text>
+        </g>
+
+        <!-- Skip split annotation at Dec 1 & sum annotation at Enc 1 -->
+        <text x="844" y="34" fill="#39b89b" font-size="10" font-family="PT Mono, monospace" text-anchor="end">cat<tspan dy="-3" font-size="7.5">−1</tspan><tspan dy="3"> splits [g</tspan><tspan dy="2.5" font-size="7.5">skip</tspan><tspan dy="-2.5">, g</tspan><tspan dy="2.5" font-size="7.5">up</tspan><tspan dy="-2.5">]</tspan></text>
+        <text x="218" y="34" fill="#39b89b" font-size="10" font-family="PT Mono, monospace" text-anchor="start">sum: g<tspan dy="2.5" font-size="7.5">deep</tspan><tspan dy="-2.5"> + g</tspan><tspan dy="2.5" font-size="7.5">skip</tspan></text>
+
+        <!-- Starting loss error arrow: Loss -> 1x1 Head (coral red) -->
+        <path d="M 1056 58 L 1040 58" fill="none" stroke="#f26d63" stroke-width="2.4" marker-end="url(#bp-arr-err)" />
+        <text x="1048" y="83" fill="#f26d63" font-size="10.5" font-family="PT Mono, monospace" font-weight="600" text-anchor="middle">∂L/∂z</text>
+
+        <!-- Main backward U-path (luminous Klein Blue, right -> left) -->
+        <path d="M 982 58 L 958 58" fill="none" stroke="#4d7cff" stroke-width="2.2" marker-end="url(#bp-arr-bwd)" />
+        <path d="M 920 69 L 920 98 L 886 98" fill="none" stroke="#4d7cff" stroke-width="2.2" marker-end="url(#bp-arr-bwd)" />
+        <path d="M 848 117 L 848 146 L 814 146" fill="none" stroke="#4d7cff" stroke-width="2.1" marker-end="url(#bp-arr-bwd)" />
+        <path d="M 776 165 L 776 194 L 742 194" fill="none" stroke="#4d7cff" stroke-width="2.0" marker-end="url(#bp-arr-bwd)" />
+        <path d="M 704 213 L 704 245 L 634 245" fill="none" stroke="#4d7cff" stroke-width="2.0" marker-end="url(#bp-arr-bwd)" />
+        <path d="M 430 245 L 356 245 L 356 213" fill="none" stroke="#4d7cff" stroke-width="2.0" marker-end="url(#bp-arr-bwd)" />
+        <path d="M 324 194 L 284 194 L 284 165" fill="none" stroke="#4d7cff" stroke-width="2.0" marker-end="url(#bp-arr-bwd)" />
+        <path d="M 252 146 L 212 146 L 212 117" fill="none" stroke="#4d7cff" stroke-width="2.1" marker-end="url(#bp-arr-bwd)" />
+        <path d="M 180 98 L 140 98 L 140 69" fill="none" stroke="#4d7cff" stroke-width="2.2" marker-end="url(#bp-arr-bwd)" />
       </g>
-      <circle data-bp="point" r="6" fill="#002fa7" stroke="#fff" stroke-width="1.5"></circle>
+
+      <!-- U-NET STAGE NODES (exact dimensions of unet.py) -->
+      <!-- Input -->
+      <rect x="10" y="30" width="64" height="38" fill="#111111" stroke="#4a4f5c" stroke-width="1.2" />
+      <text x="42" y="47" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Input x</text>
+      <text x="42" y="61" fill="#8c95a6" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">2 · 128²</text>
+
+      <!-- Enc 1..4 -->
+      <rect x="108" y="30" width="90" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2" />
+      <text x="153" y="47" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 1</text>
+      <text x="153" y="61" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">16 · 128²</text>
+
+      <rect x="180" y="78" width="90" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2" />
+      <text x="225" y="95" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 2</text>
+      <text x="225" y="109" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">32 · 64²</text>
+
+      <rect x="252" y="126" width="90" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2" />
+      <text x="297" y="143" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 3</text>
+      <text x="297" y="157" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">64 · 32²</text>
+
+      <rect x="324" y="174" width="90" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2" />
+      <text x="369" y="191" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Enc 4</text>
+      <text x="369" y="205" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">128 · 16²</text>
+
+      <!-- Bottleneck -->
+      <rect x="430" y="216" width="202" height="44" fill="#091536" stroke="#4d7cff" stroke-width="1.8" />
+      <text x="531" y="235" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Bottleneck + Dropout2d</text>
+      <text x="531" y="251" fill="#9ebbff" font-size="10" font-family="PT Mono, monospace" text-anchor="middle">256 ch · 8 × 8 · 45.6% of weights</text>
+
+      <!-- Dec 4..1 -->
+      <rect x="646" y="174" width="94" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2" />
+      <text x="693" y="191" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 4</text>
+      <text x="693" y="205" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">128 · 16²</text>
+
+      <rect x="718" y="126" width="94" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2" />
+      <text x="765" y="143" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 3</text>
+      <text x="765" y="157" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">64 · 32²</text>
+
+      <rect x="790" y="78" width="94" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2" />
+      <text x="837" y="95" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 2</text>
+      <text x="837" y="109" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">32 · 64²</text>
+
+      <rect x="862" y="30" width="94" height="38" fill="#111111" stroke="#5c6475" stroke-width="1.2" />
+      <text x="909" y="47" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Dec 1</text>
+      <text x="909" y="61" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">16 · 128²</text>
+
+      <!-- 1x1 Output head -->
+      <rect x="982" y="30" width="56" height="38" fill="#111111" stroke="#ffffff" stroke-width="1.3" />
+      <text x="1010" y="47" fill="#ffffff" font-size="11" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">1×1</text>
+      <text x="1010" y="61" fill="#9ebbff" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">logit z</text>
+
+      <!-- Scalar Loss -->
+      <rect x="1056" y="30" width="58" height="38" fill="#260c0b" stroke="#f26d63" stroke-width="1.6" />
+      <text x="1085" y="47" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Loss L</text>
+      <text x="1085" y="61" fill="#f26d63" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">scalar</text>
+
+      <!-- Center U-valley callout plate: exact skip-junction chain rule -->
+      <g class="bp-layer-bwd">
+        <rect x="420" y="69" width="222" height="68" fill="#071312" stroke="#245247" stroke-width="1.2" />
+        <text x="531" y="86" fill="#39b89b" font-size="9.5" font-family="PT Mono, monospace" letter-spacing="0.8" text-anchor="middle">AT EVERY ENCODER JUNCTION</text>
+        <text x="531" y="108" fill="#ffffff" font-size="15.5" font-family="Charter, Georgia, serif" font-style="italic" text-anchor="middle">∂L/∂h<tspan dy="3.5" font-size="10.5" font-style="normal">enc</tspan><tspan dy="-3.5"> = g</tspan><tspan dy="3.5" font-size="10.5" font-style="normal">deep</tspan><tspan dy="-3.5"> + g</tspan><tspan dy="3.5" font-size="10.5" font-style="normal">skip</tspan></text>
+        <text x="531" y="127" fill="#9cb5af" font-size="10.2" font-family="Avenir Next, sans-serif" text-anchor="middle">global context + direct boundary gradient</text>
+      </g>
+
+      <!-- Hairline separator + clean legend bar below Bottleneck -->
+      <line x1="10" y1="271" x2="1114" y2="271" stroke="#22262e" stroke-width="1"></line>
+      <g font-family="PT Mono, monospace" font-size="10.2" fill="#9ba3b0">
+        <line x1="14" y1="286" x2="38" y2="286" stroke="#6c7585" stroke-width="1.5" marker-end="url(#bp-arr-fwd)"></line>
+        <text x="46" y="289.5">Forward pass (caches activations)</text>
+
+        <line x1="302" y1="286" x2="326" y2="286" stroke="#4d7cff" stroke-width="2" marker-end="url(#bp-arr-bwd)"></line>
+        <text x="334" y="289.5" fill="#b7ccff">Backward pass (stores ∂L/∂W at every block)</text>
+
+        <line x1="654" y1="286" x2="678" y2="286" stroke="#39b89b" stroke-width="1.9" stroke-dasharray="5 3" marker-end="url(#bp-arr-skip)"></line>
+        <text x="686" y="289.5" fill="#88dfcb">Skip highway (bypasses pooling)</text>
+
+        <line x1="934" y1="286" x2="958" y2="286" stroke="#f26d63" stroke-width="2.2" marker-end="url(#bp-arr-err)"></line>
+        <text x="966" y="289.5" fill="#f7a8a2">Logit error ∂L/∂z</text>
+      </g>
     </svg>
-    <div class="slope-key"><span>Pixel loss</span><span>Tangent · slope = <output data-bp="slope">−1.000</output></span></div>
-    </div>
-    <div id="slope-detail" hidden>
-      <div><span>1   Differentiate the loss ℓ = −ln(p)</span><div>∂ℓ/∂p = −1/p = <output data-bp="dp">−2.000</output></div></div>
-      <div><span>2   Differentiate the sigmoid p = σ(z)</span><div>∂p/∂z = p(1 − p) = <output data-bp="dz">0.250</output></div></div>
-      <div><span>3   Multiply and cancel p</span><div>∂ℓ/∂z = −(1 − p) = <output data-bp="result">−0.500</output></div></div>
-    </div>
   </div>
 </div>
-<div class="slope-explanation">
-  <div><h3>Why multiply the slopes?</h3><p>The chain rule gives ∂ℓ/∂w = (∂ℓ/∂z) × 2 because <em>z</em> rises twice as fast as <em>w</em>. A negative slope means increasing <em>w</em> lowers this pixel’s loss.</p></div>
-  <div><h3>Check the slope with a small change</h3><p>Increase <em>w</em> by 0.01. The slope predicts a loss change of <b data-bp="estimate">−0.01000</b>. Recomputing the loss gives a change of <b data-bp="actual">−0.00995</b>.</p></div>
+<div class="bp-notes-3">
+<div>
+<h3>
+1 · Why reverse-mode?
+</h3>
+<p>
+One scalar loss <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ℒ</mi><mo>∈</mo><mi>ℝ</mi></mrow><annotation encoding="application/x-tex">\mathcal{L} \in \mathbb{R}</annotation></semantics></math> depends on <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.94</mn><mtext mathvariant="normal">M</mtext></mrow><annotation encoding="application/x-tex">1.94\text{M}</annotation></semantics></math> weights. Sweeping backward from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>ℒ</mi><mi>/</mi><mi>∂</mi><mi>𝐳</mi></mrow><annotation encoding="application/x-tex">\partial\mathcal{L}/\partial\mathbf{z}</annotation></semantics></math> yields all <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.94</mn><mtext mathvariant="normal">M</mtext></mrow><annotation encoding="application/x-tex">1.94\text{M}</annotation></semantics></math> partial derivatives in a <em>single pass</em> (~1× forward cost).
+</p>
+</div>
+<div>
+<h3>
+2 · Forward caches, backward reuses
+</h3>
+<p>
+Every block retains forward activations (<code>x</code>, <code>ReLU</code> masks, <code>MaxPool</code> indices) so <code>loss.backward()</code> can evaluate local slopes — why training uses far more memory than <code>@torch.no_grad()</code>.
+</p>
+</div>
+<div>
+<h3>
+3 · Skips are gradient highways
+</h3>
+<p>
+Backward <code>cat</code> splits error into <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>𝐠</mi><mtext mathvariant="normal">deep</mtext></msub><annotation encoding="application/x-tex">\mathbf{g}_{\text{deep}}</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>𝐠</mi><mtext mathvariant="normal">skip</mtext></msub><annotation encoding="application/x-tex">\mathbf{g}_{\text{skip}}</annotation></semantics></math>. At each encoder block they <em>add</em>, delivering unattenuated boundary gradients to shallow layers alongside bottleneck context.
+</p>
+</div>
 </div>
 <div class="choice">
-<p><strong>In <code>train.py</code></strong> <code>loss.backward()</code> combines contributions from all pixels and stores gradients. The weights change when <code>optimizer.step()</code> runs.</p>
+<p><strong>In <code>train.py</code></strong> <code>loss.backward()</code> traverses this exact autograd graph built during <code>UNet.forward()</code> and writes <code>.grad</code> onto all 1.94M parameters — weights only change when <code>optimizer.step()</code> runs (Slide IV.06).</p>
 </div>
 <aside class="notes">
-<p>This is a numerical example with one filter and one channel. Start with w = 0.50. Two times one half minus one gives a logit of zero. Sigmoid turns zero into 50% probability. The label is tumor, so we want the probability to rise.</p>
-<p>Select Show derivation. The rightmost derivative combines sigmoid and BCE. Differentiating −ln(p) gives −1/p and differentiating sigmoid gives p(1 − p). Multiplying cancels p, leaving p − 1. At p = 0.5 this is −0.5. The input 2 makes the logit change twice as fast as the weight. Multiply −0.5 by 2 to get −1. This is the chain rule.</p>
-<p>Move the slider to the right and compare the blue curve with the tangent. Reset before continuing. This is one pixel’s unaveraged BCE contribution. On the next slide we include a second pixel and average the two contributions. Soft Dice gives a different starting derivative because it depends on the whole batch. The same chain rule then applies.</p>
-<p>In train_one_epoch, PyTorch records the operations used to compute the loss. backward() starts with the derivative of the scalar loss with respect to itself, which is 1. Each layer uses its saved inputs to calculate weight gradients and pass a gradient to its own input. When an encoder feature reaches the decoder through a skip and a deeper route, both contributions add.</p>
+<p>Slides IV.02 and IV.03 gave us the exact starting point for backpropagation: the spatial error map dL/dz at the 1x1 output head. For BCE it is (p - y)/N; for Soft Dice it is weighted by foreground overlap; for Hybrid PyTorch simply adds both.</p>
+<p>The core question of backpropagation is: how do we turn that one output error map into gradients for all 1.94 million weights in our U-Net? Forward differentiation would need 1.94 million passes. Reverse-mode autodiff starts from the scalar loss L and sweeps once right-to-left, reusing activations cached during UNet.forward() — which is also why training consumes far more GPU memory than <span class="citation" data-cites="torch.no_grad">@torch.no_grad</span>() validation.</p>
+<p>Click “2 · Backward + skips” to highlight what makes backpropagation in a U-Net special: the four skip connections are not just forward feature shortcuts — they are backward gradient highways. Where forward torch.cat concatenates channels, backward splits the error into g_skip and g_deep. Where each skip originated in the encoder, both gradients sum: dL/dh_enc = g_deep + g_skip. So shallow edge filters in Enc 1 receive direct, unattenuated boundary gradients straight from Dec 1 without having to survive four pooling stages and the bottleneck.</p>
 <style type="text/css">
 span.MJX_Assistive_MathML {
 position:absolute!important;
@@ -7263,50 +7492,185 @@ overflow: hidden!important;
 display:block!important;
 }</style></aside>
 </section>
-<section id="backprop-conv" class="slide level2" data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="05 / Backprop in conv">
-<h2>Backpropagation through <em>Conv2d</em></h2>
-<p>At <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">w = 0.5</annotation></semantics></math>, the same 3 × 3 filter predicts <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">p = 0.5</annotation></semantics></math> at two neighboring pixels. We average their BCE losses, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>ℓ</mi><mi>A</mi></msub><mo>+</mo><msub><mi>ℓ</mi><mi>B</mi></msub><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">L = (\ell_A + \ell_B)/2</annotation></semantics></math>.</p>
-<div id="conv-slope">
-  <div class="window-pair">
-    <div class="conv-window" data-window="0">
-      <div class="slope-label"><span>Window A · tumor</span><span>y = 1</span></div>
-      <div class="kernel-path">
-        <div><small>Input</small><div data-grid="input" class="mini-input"></div></div>
-        <div><small>Filter</small><div data-grid="filter" class="mini-filter"></div></div>
-        <div class="window-math"><small>Logit</small><div>2 × 0.5 − 1 = 0</div><small>∂ℓ/∂z = p − y</small><div>0.5 − 1 = <b>−0.5</b></div></div>
-      </div>
-      <div class="path-label" data-caption></div>
-    </div>
-    <div class="conv-window" data-window="1">
-      <div class="slope-label"><span>Window B · background</span><span>y = 0</span></div>
-      <div class="kernel-path">
-        <div><small>Input</small><div data-grid="input" class="mini-input"></div></div>
-        <div><small>Same filter</small><div data-grid="filter" class="mini-filter"></div></div>
-        <div class="window-math"><small>Logit</small><div>1.5 − 2 + 1 × 0.5 = 0</div><small>∂ℓ/∂z = p − y</small><div>0.5 − 0 = <b>+0.5</b></div></div>
-      </div>
-      <div class="path-label" data-caption></div>
-    </div>
-  </div>
-  <div class="path-prompt">Select a row to trace the highlighted pair in each window</div>
-  <div class="path-choices" role="group" aria-label="Trace one gradient through the two windows">
-    <button type="button" data-path="weight" aria-pressed="true">
-      <span>01   Weight gradient</span><span>∂L/∂w = (−0.5 × 2 + 0.5 × 1) / 2 = <b>−0.25</b></span>
-      <span>Follow the center weight w = 0.5. Its gradient depends on the two input values it multiplies.</span>
-    </button>
-    <button type="button" data-path="input" aria-pressed="false">
-      <span>02   Input gradient</span><span>∂L/∂x = (−0.5 × 0.5 + 0.5 × (−1)) / 2 = <b>−0.375</b></span>
-      <span>Follow the same input value x = 2. It meets a different filter weight in each window.</span>
-    </button>
-  </div>
+<section id="backprop-conv" class="slide level2" data-chapter="IV — Objective functions and learning" data-part="IV" data-topic="05 / Local layer gradients">
+<h2>Inside one backward step: <em>local gradients of every U-Net operator</em></h2>
+<p>Given upstream error <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>𝐠</mi><mtext mathvariant="normal">out</mtext></msub><mo>=</mo><mi>∂</mi><mi>ℒ</mi><mi>/</mi><mi>∂</mi><mi>𝐲</mi></mrow><annotation encoding="application/x-tex">\mathbf{g}_{\text{out}} = \partial\mathcal{L}/\partial\mathbf{y}</annotation></semantics></math> and cached input <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝐱</mi><annotation encoding="application/x-tex">\mathbf{x}</annotation></semantics></math>, each layer emits <em>two</em> outputs: weight updates and error for the previous layer.</p>
+<div id="bp-local" class="bp-local-grid" data-focus="both">
+<div class="card specimen bp-conv-plate">
+<div class="bp-head">
+<div class="bp-kicker">
+CONV2D · 19 LEARNED LAYERS · Y = W ∗ X
+</div>
+<div class="bp-tabs" role="group" aria-label="Focus weight gradient or input gradient">
+<button type="button" class="bp-tab active" data-conv-focus="both" aria-pressed="true">
+Both
+</button>
+<button type="button" class="bp-tab" data-conv-focus="weight" aria-pressed="false">
+∂L/∂W
+</button>
+<button type="button" class="bp-tab" data-conv-focus="input" aria-pressed="false">
+∂L/∂x
+</button>
+</div>
+</div>
+<div class="bp-conv-svg">
+<svg viewbox="0 0 600 148" style="width:100%;height:142px;display:block;" role="img" aria-label="Local backward step inside one Conv2d layer taking cached input x and upstream gradient g_out to emit weight gradient dL/dW down to AdamW and input gradient dL/dx left to the previous layer">
+  <defs>
+    <marker id="bpc-arr-gray" viewbox="0 0 10 10" refx="8" refy="5" markerwidth="5.5" markerheight="5.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#8b94a3" />
+    </marker>
+    <marker id="bpc-arr-blue" viewbox="0 0 10 10" refx="8" refy="5" markerwidth="6" markerheight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4d7cff" />
+    </marker>
+    <marker id="bpc-arr-teal" viewbox="0 0 10 10" refx="8" refy="5" markerwidth="6" markerheight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#39b89b" />
+    </marker>
+  </defs>
+
+  <!-- Cached forward input x (top-left -> Conv2d) -->
+  <rect x="8" y="8" width="148" height="36" fill="#121418" stroke="#586070" stroke-width="1.2" />
+  <text x="82" y="23" fill="#d4dae4" font-size="11" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Cached input x</text>
+  <text x="82" y="37" fill="#8b94a3" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">saved in forward()</text>
+  <path d="M 156 26 L 210 26" fill="none" stroke="#8b94a3" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#bpc-arr-gray)" />
+
+  <!-- Center Conv2d node -->
+  <rect x="212" y="8" width="176" height="74" fill="#0b1530" stroke="#4d7cff" stroke-width="1.7" />
+  <text x="300" y="39" fill="#ffffff" font-size="13.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Conv2d  (3×3 filter W)</text>
+  <text x="300" y="58" fill="#9ebbff" font-size="10.2" font-family="PT Mono, monospace" text-anchor="middle">shared across B × H × W</text>
+
+  <!-- Upstream gradient g_out (right -> Conv2d) -->
+  <rect x="444" y="20" width="148" height="50" fill="#111111" stroke="#4d7cff" stroke-width="1.4" />
+  <text x="518" y="41" fill="#ffffff" font-size="12" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">Upstream error</text>
+  <text x="518" y="58" fill="#9ebbff" font-size="10.8" font-family="PT Mono, monospace" text-anchor="middle">g<tspan dy="2.5" font-size="8">out</tspan><tspan dy="-2.5"> = ∂L/∂y</tspan></text>
+  <path d="M 444 45 L 390 45" fill="none" stroke="#4d7cff" stroke-width="2.2" marker-end="url(#bpc-arr-blue)" />
+
+  <!-- Output 1: Input gradient g_in (Conv2d -> left to prev layer, centered arrow!) -->
+  <g class="bp-path-input">
+    <path d="M 212 72 L 158 72" fill="none" stroke="#4d7cff" stroke-width="2.2" marker-end="url(#bpc-arr-blue)" />
+    <rect x="8" y="52" width="148" height="42" fill="#091536" stroke="#4d7cff" stroke-width="1.4" />
+    <text x="82" y="69" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">∂L/∂x  (to prev layer)</text>
+    <text x="82" y="85" fill="#9ebbff" font-size="9.6" font-family="PT Mono, monospace" text-anchor="middle">g<tspan dy="2" font-size="7.5">out</tspan><tspan dy="-2"> ∗ rot</tspan><tspan dy="2" font-size="7.5">180</tspan><tspan dy="-2">(W)</tspan></text>
+  </g>
+
+  <!-- Output 2: Weight gradient dL/dW (Conv2d -> down to AdamW) -->
+  <g class="bp-path-weight">
+    <path d="M 300 82 L 300 103" fill="none" stroke="#39b89b" stroke-width="2.2" marker-end="url(#bpc-arr-teal)" />
+    <rect x="188" y="105" width="224" height="38" fill="#08241e" stroke="#39b89b" stroke-width="1.5" />
+    <text x="300" y="122" fill="#ffffff" font-size="11.5" font-family="Avenir Next, sans-serif" font-weight="600" text-anchor="middle">∂L/∂W  (stored in .grad → AdamW)</text>
+    <text x="300" y="136" fill="#88dfcb" font-size="9.5" font-family="PT Mono, monospace" text-anchor="middle">sum over all B × H × W pixels</text>
+  </g>
+</svg>
+</div>
+<div class="bp-conv-cards">
+<div class="bp-conv-card is-weight" data-conv-card="weight">
+<div class="bp-cc-head">
+<span class="is-teal">01 · WEIGHT GRADIENT → ADAMW</span><small>Weight sharing sums every pixel</small>
+</div>
+<div class="bp-cc-eq">
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle displaystyle="true"><mfrac><mrow><mi>∂</mi><mi>ℒ</mi></mrow><mrow><mi>∂</mi><msub><mi>W</mi><mrow><mi>u</mi><mo>,</mo><mi>v</mi></mrow></msub></mrow></mfrac></mstyle><mo>=</mo><munderover><mo>∑</mo><mrow><mi>b</mi><mo>=</mo><mn>1</mn></mrow><mi>B</mi></munderover><munder><mo>∑</mo><mrow><mi>y</mi><mo>,</mo><mi>x</mi></mrow></munder><msub><mi>g</mi><mtext mathvariant="normal">out</mtext></msub><mo stretchy="false" form="prefix">(</mo><mi>b</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>x</mi><mo stretchy="false" form="prefix">(</mo><mi>b</mi><mo>,</mo><mi>y</mi><mo>+</mo><mi>u</mi><mo>,</mo><mi>x</mi><mo>+</mo><mi>v</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\dfrac{\partial\mathcal{L}}{\partial W_{u,v}} = \sum_{b=1}^{B}\sum_{y,x} g_{\text{out}}(b, y, x)\, x(b, y{+}u, x{+}v)</annotation></semantics></math>
+</div>
+<div class="bp-cc-note">
+Every tumor &amp; background pixel across 32 slices votes into the same 3 × 3 filter entry.
+</div>
+</div>
+<div class="bp-conv-card is-input" data-conv-card="input">
+<div class="bp-cc-head">
+<span class="is-blue">02 · INPUT GRADIENT ← PREVIOUS LAYER</span><small>Transposed convolution</small>
+</div>
+<div class="bp-cc-eq">
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle displaystyle="true"><mfrac><mrow><mi>∂</mi><mi>ℒ</mi></mrow><mrow><mi>∂</mi><mi>𝐱</mi></mrow></mfrac></mstyle><mo>=</mo><msub><mi>𝐠</mi><mtext mathvariant="normal">out</mtext></msub><mo>*</mo><msub><mrow><mi mathvariant="normal">rot</mi><mo>⁡</mo></mrow><mn>180</mn></msub><mo stretchy="false" form="prefix">(</mo><mi>𝐖</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\dfrac{\partial\mathcal{L}}{\partial \mathbf{x}} = \mathbf{g}_{\text{out}} \ast \operatorname{rot}_{180}(\mathbf{W})</annotation></semantics></math>
+</div>
+<div class="bp-cc-note">
+Broadcasts each output pixel’s error back onto the 3 × 3 input patch that produced it.
+</div>
+</div>
+</div>
+</div>
+<div class="card specimen bp-ops-plate">
+<div class="bp-head">
+<div class="bp-kicker">
+ALL OTHER OPERATORS IN UNET.PY
+</div>
+<div class="bp-sub">
+Exact local backward rule
+</div>
+</div>
+<div class="bp-ops-list">
+<div class="bp-op-row">
+<div class="bp-op-name">
+<b>ReLU</b><span>max(0, a)</span>
+</div>
+<div class="bp-op-body">
+<div class="bp-op-eq">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>g</mi><mtext mathvariant="normal">in</mtext></msub><mo>=</mo><msub><mi>g</mi><mtext mathvariant="normal">out</mtext></msub><mo>⋅</mo><mn>𝟏</mn><mo stretchy="false" form="prefix">[</mo><mspace width="0.167em"></mspace><mi>a</mi><mo>&gt;</mo><mn>0</mn><mspace width="0.167em"></mspace><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">g_{\text{in}} = g_{\text{out}} \cdot \mathbf{1}[\,a &gt; 0\,]</annotation></semantics></math>
+</div>
+<p>
+Binary gate: passes error unchanged on active features, zeroes inactive ones.
+</p>
+</div>
+</div>
+<div class="bp-op-row">
+<div class="bp-op-name">
+<b>BatchNorm2d</b><span>scale &amp; shift</span>
+</div>
+<div class="bp-op-body">
+<div class="bp-op-eq">
+scales by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>γ</mi><mi>/</mi><msub><mi>σ</mi><mi>B</mi></msub></mrow><annotation encoding="application/x-tex">\gamma / \sigma_B</annotation></semantics></math> + batch stats
+</div>
+<p>
+Normalizes gradient magnitudes across shallow 16-ch and deep 256-ch blocks.
+</p>
+</div>
+</div>
+<div class="bp-op-row">
+<div class="bp-op-name">
+<b>MaxPool2d</b><span>2 × 2 down</span>
+</div>
+<div class="bp-op-body">
+<div class="bp-op-eq">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>g</mi><mtext mathvariant="normal">in</mtext></msub><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">argmax</mtext><mo stretchy="false" form="postfix">]</mo><mo>=</mo><msub><mi>g</mi><mtext mathvariant="normal">out</mtext></msub><mo>,</mo><mspace width="0.278em"></mspace><mspace width="0.278em"></mspace><mn>0</mn><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> else</mtext></mrow></mrow><annotation encoding="application/x-tex">g_{\text{in}}[\text{argmax}] = g_{\text{out}},\;\; 0\text{ else}</annotation></semantics></math>
+</div>
+<p>
+Sparse router: sends error only to the single winning pixel per 2 × 2 window.
+</p>
+</div>
+</div>
+<div class="bp-op-row">
+<div class="bp-op-name">
+<b>UpConv</b><span>ConvTranspose2d</span>
+</div>
+<div class="bp-op-body">
+<div class="bp-op-eq">
+strided 2 × 2 conv of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>𝐠</mi><mtext mathvariant="normal">out</mtext></msub><annotation encoding="application/x-tex">\mathbf{g}_{\text{out}}</annotation></semantics></math>
+</div>
+<p>
+Exact adjoint of upsampling: folds decoder error back to half resolution.
+</p>
+</div>
+</div>
+<div class="bp-op-row is-highlight">
+<div class="bp-op-name">
+<b>Concat + Drop</b><span>skip &amp; bottleneck</span>
+</div>
+<div class="bp-op-body">
+<div class="bp-op-eq">
+split <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><msub><mi>𝐠</mi><mtext mathvariant="normal">skip</mtext></msub><mo>,</mo><msub><mi>𝐠</mi><mtext mathvariant="normal">up</mtext></msub><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[\mathbf{g}_{\text{skip}}, \mathbf{g}_{\text{up}}]</annotation></semantics></math> · mask dropped ch
+</div>
+<p>
+Splits channels back into skip &amp; deep paths; dropped bottleneck channels get 0.
+</p>
+</div>
+</div>
+</div>
+</div>
 </div>
 <div class="choice">
-<p><strong>Two destinations</strong> The optimizer uses the weight gradient to update the filter. The input gradient carries the loss signal back to the layer that produced this feature map.</p>
+<p><strong>Bridge to Slide IV.06 (<code>train.py</code>)</strong> Chain these six local rules from the 1 × 1 head back to <code>Enc 1</code> — <code>loss.backward()</code> finishes with exact <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>∇</mi><mi>𝛉</mi></msub><mi>ℒ</mi></mrow><annotation encoding="application/x-tex">\nabla_{\boldsymbol{\theta}}\mathcal{L}</annotation></semantics></math> ready for <em>AdamW</em> to step.</p>
 </div>
 <aside class="notes">
-<p>Start again at w = 0.5. Move the filter one column to the right. The 3 × 4 feature map, one 3 × 3 filter, stride 1 and no padding give two output positions. The dim column is outside the current window. Only three filter entries are nonzero. For A the logit is 0 × 0.5 + 1 × (−1) + 2 × 0.5 = 0. For B it is 3 × 0.5 + 2 × (−1) + 1 × 0.5 = 0. Sigmoid gives 0.5 in both positions.</p>
-<p>First track the center weight w = 0.5. For every multiplication, the derivative with respect to one factor is the other factor. The input underneath w is 2 in A and 1 in B. A contributes −1, as on the preceding slide. B contributes +0.5. The shared weight affects both pixels. Their mean contribution is −0.25.</p>
-<p>Select Input gradient. The same input x = 2 now stays in place. In A it multiplies the center weight +0.5. In B it multiplies the left weight −1. Multiply each by the corresponding pixel gradient and average. The result, −0.375, tells the previous layer how changing that feature would affect the loss.</p>
-<p>Generally, multiply along each path and add over paths. A weight accumulates contributions over spatial positions and batch items. An input collects contributions from every covering output and output channel. The division by two comes from our mean BCE. In the full model, autograd includes loss normalization once and passes the resulting gradients through the output head and all earlier layers. The illustrative filter produces logits directly. The trained U-Net uses padded 3 × 3 filters inside its blocks and a 1 × 1 output head.</p>
+<p>Zooming inside a single layer reveals why backpropagation is simple and modular: every operator only needs its own local derivative, the upstream gradient g_out arriving from the right, and whatever it cached during forward().</p>
+<p>Take Conv2d — which accounts for all 19 learned convolution layers in unet.py. Every Conv2d backward call produces two distinct gradients: First, the weight gradient dL/dW goes to AdamW. Because the same 3x3 kernel slides across every spatial pixel and all 32 slices in the batch, weight sharing means every location votes by summing g_out times the matching cached input patch x. Second, the input gradient dL/dx passes error backward to the previous layer. Mathematically, it is a convolution of g_out with the 180-degree rotated kernel — distributing each output error back onto the 3x3 input patch that caused it.</p>
+<p>Every other operator in unet.py follows the exact same local pattern shown on the right: ReLU is a binary gate using the saved sign mask; BatchNorm rescales gradients by gamma over batch std; MaxPool2d routes each gradient entry back only to the single winning argmax pixel; ConvTranspose2d downsamples the gradient via a strided conv; and torch.cat splits the channel gradient into g_skip and g_up, while Dropout2d zeroes gradients on channels dropped during training. Together, chaining these six local rules is all PyTorch autograd does during loss.backward().</p>
 <style type="text/css">
 span.MJX_Assistive_MathML {
 position:absolute!important;
@@ -7926,44 +8290,41 @@ Tumor probability<small>1 × 128 × 128</small>
 <div class="trace-caption">
 BRATS_263 · z = 54 · Hybrid loss · Selected feature maps · Expert contours added for display
 </div>
-<div class="unet-tradeoffs">
+<div class="why-trace-read">
 <div>
 <h3>
-How does the encoder gain context?
+01 · <code>Enc 1</code> sees edges, not pathology
 </h3>
 <p>
-The second 3 × 3 convolution in each block maps C channels to C channels. It costs 9HWC² multiply–accumulates per slice.
-</p>
-<div class="unet-math">
-9 × 128² × 16² = 9 × 8² × 256² ≈ <b>37.7 M</b>
-</div>
-<p>
-Halving both spatial dimensions offsets doubling C. At the same cost, the theoretical receptive field grows from <em>5 × 5</em> to <em>140 × 140</em> pixels.
+At <code>128 × 128</code>, shallow 3 × 3 filters isolate crisp sulci, ventricles, and lesion borders — but lack whole-brain context to separate bright normal anatomy from glioma.
 </p>
 </div>
 <div>
 <h3>
-How does the decoder recover a boundary?
+02 · <code>Bottleneck</code> locates tumor, loses the rim
 </h3>
 <p>
-Bottleneck features are 16 input pixels apart. Upsampling makes the grid finer, but cannot recover all the detail lost to pooling.
+Pooling to <code>8 × 8</code> grows the receptive field to <em>140 × 140 px</em> (full hemisphere). The single bright cluster pinpoints the lesion, yet each cell spans <code>16 × 16</code> input pixels.
 </p>
-<div class="unet-math">
-16 skip + 16 upsampled → <b>32 channels at 128²</b>
 </div>
+<div>
+<h3>
+03 · Skip + <code>Dec 1</code> fuses <em>what</em> with <em>where</em>
+</h3>
 <p>
-The last decoder block fuses both sources. During backpropagation the first encoder receives gradients through <em>both</em> the skip and the deeper path.
+Concatenating the <code>16 × 128²</code> skip with upsampled context suppresses non-tumor anatomy and snaps probabilities onto the exact <em>BraTS boundary</em> — justifying the U-Net.
 </p>
 </div>
 </div>
 <div class="choice">
-<p><strong>Why 2D?</strong> For equal channel counts, a 3 × 3 kernel uses a third of the multiplies per voxel of a 3 × 3 × 3 kernel. It misses context between slices.   <a href="https://arxiv.org/abs/1505.04597" target="_blank" rel="noopener">U-Net, 2015</a></p>
+<p><strong>Why 2D?</strong> For equal channel counts, a 3 × 3 kernel uses a third of the weights and multiplies per voxel of a 3 × 3 × 3 kernel — trading inter-slice context for fast, controlled ablations.   <a href="https://arxiv.org/abs/1505.04597" target="_blank" rel="noopener">U-Net, 2015</a></p>
 </div>
 <aside class="notes">
-<p>We want a decision at every pixel. A bright FLAIR region is easier to interpret in the context of surrounding anatomy, while a small boundary error can affect the overlap of a small tumor substantially. This example uses the hybrid model on BRATS_263. We used the expert mask to select representative channels and draw contours for display. Only MRI intensities enter the model.</p>
-<p>For each output position a 3 × 3 convolution with C input channels and C output channels uses 9C² multiply–accumulates. This is the weight sharing from the two-window example. Each filter learns from many spatial positions, even though we have only 100 training patients. The second convolution in each encoder block and in the bottleneck therefore costs 9HWC² per slice. In this model H and W halve while C doubles. Each of these five convolutions uses 37,748,736 multiply–accumulates. At full 128 × 128 resolution the 256-channel convolution alone would cost 256 times as much. These counts cover only those layers. Runtime also depends on hardware and memory traffic.</p>
-<p>The theoretical receptive field sizes are 5, 14, 32, 68 and 140 pixels per side. The last includes padding. The spacing between bottleneck positions is 16 pixels. The high-resolution skip preserves a separate route for location information and for its gradient. At the last merge, torch.cat joins two 16-channel tensors. Two 3 × 3 convolutions fuse them into 16 channels before the 1 × 1 output head.</p>
-<p>We chose a 2D baseline to compare MRI inputs and losses within a manageable training budget. Whether neighboring slices help remains an empirical question.</p>
+<p>This single forward trace on BRATS_263 shows directly why a U-Net fits BraTS tumor segmentation so well. Look left to right across the five panels:</p>
+<p>First, the initial encoder block (16 × 128 × 128) preserves sharp anatomical boundaries — ventricles, skull rim, and tumor edges all respond — because its 3 × 3 filters only see a tiny 5 × 5 patch. It knows “where” edges are, not “what” is tumor.</p>
+<p>Second, after four pooling steps, the bottleneck (256 × 8 × 8) has a theoretical receptive field of 140 × 140 pixels — spanning the entire brain slice at constant compute per stage (9HWC² ≈ 37.7M MACs). Now it cleanly suppresses normal tissue and lights up only over the lesion, but each bottleneck cell is 16 input pixels wide, so fine margins are completely blurred out.</p>
+<p>Third, the decoder upsamples that coarse “what” map and concatenates the high-resolution 16 × 128² skip connection from Enc 1. In Dec 1, the non-tumor borders vanish and the probability map snaps tightly onto the infiltrative expert contour. That exact fusion of global semantic context and full-resolution spatial detail — plus direct gradient highways during backprop — is why U-Nets dominate biomedical segmentation.</p>
+<p>We chose a 2D baseline because a 3 × 3 kernel uses a third of the weights and multiplies per voxel of a 3 × 3 × 3 kernel, keeping our five controlled modality and loss experiments fast on local hardware.</p>
 <style type="text/css">
 span.MJX_Assistive_MathML {
 position:absolute!important;
@@ -9981,92 +10342,44 @@ window.QuartoSupport = function () {
         render();
       }
 
-      // The same illustrative filter is used in both gradient examples.
+      // Interactive focus toggles for Slides IV.04 (#bp-unet) and IV.05 (#bp-local).
       function initGradientLabs() {
-        const chain = document.getElementById("chain-rule");
-        const conv = document.getElementById("conv-slope");
-        if (!chain || !conv) return;
-
-        const input = [0, 0, 3, 0,  1, 2, 1, 0,  0, 0, 0, 0];
-        const filter = [0, 0.5, 0,  -1, 0.5, 0,  0, 0, 0];
-        const slider = chain.querySelector("#pixel-weight");
-        const part = name => chain.querySelector('[data-bp="' + name + '"]');
-        const number = (value, digits) => value.toFixed(digits).replace("-", "−");
-        const logit = w => input[5] * w - 1;
-        const loss = w => Math.log1p(Math.exp(-logit(w))); // BCE for y = 1
-        const xy = (w, l) => (125 + 170 * w) + "," + (180 - 71 * l);
-        const curve = Array.from({length: 201}, (_, i) => {
-          const w = (i - 50) / 100;
-          return xy(w, loss(w));
-        });
-        part("curve").setAttribute("d", "M" + curve.join(" L"));
-
-        function drawSlope() {
-          const w = slider.valueAsNumber;
-          const p = 1 / (1 + Math.exp(-logit(w)));
-          const slope = (p - 1) * input[5];
-          const [cx, cy] = xy(w, loss(w)).split(",");
-          const point = part("point");
-          point.setAttribute("cx", cx);
-          point.setAttribute("cy", cy);
-          part("guide").setAttribute("d", "M" + cx + ",180 V" + cy);
-          const tangentAt = x => xy(x, loss(w) + slope * (x - w));
-          part("tangent").setAttribute("d", "M" + tangentAt(w - 0.55) + " L" + tangentAt(w + 0.55));
-          const values = {
-            w: number(w, 2), z: number(logit(w), 2), p: number(p, 3), loss: number(loss(w), 3),
-            delta: number(p - 1, 3), grad: number(slope, 3), slope: number(slope, 3),
-            dp: number(-1 / p, 3), dz: number(p * (1 - p), 3), result: number(p - 1, 3),
-            estimate: number(0.01 * slope, 5), actual: number(loss(w + 0.01) - loss(w), 5)
+        const unetBp = document.getElementById("bp-unet");
+        if (unetBp) {
+          const tabs = unetBp.querySelectorAll("button[data-bp-mode]");
+          const setMode = (mode) => {
+            unetBp.dataset.mode = mode;
+            tabs.forEach((btn) => {
+              const on = btn.dataset.bpMode === mode;
+              btn.classList.toggle("active", on);
+              btn.setAttribute("aria-pressed", String(on));
+            });
           };
-          for (const [key, value] of Object.entries(values)) part(key).textContent = value;
+          tabs.forEach((btn) => btn.addEventListener("click", () => setMode(btn.dataset.bpMode)));
+          setMode("all");
         }
-        slider.addEventListener("input", drawSlope);
-        const detail = chain.querySelector("#slope-detail");
-        function showDerivation(open) {
-          part("graph").hidden = open;
-          detail.hidden = !open;
-          part("switch").textContent = open ? "Show curve" : "Show derivation";
-          part("switch").setAttribute("aria-expanded", String(open));
-        }
-        part("switch").addEventListener("click", () => showDerivation(detail.hidden));
-        part("reset").addEventListener("click", () => {
-          showDerivation(false);
-          slider.value = filter[4];
-          drawSlope();
-        });
-        drawSlope();
 
-        // A and B are adjacent valid windows. Lock either the center coefficient
-        // or a single feature at row 1, column 1 as the window moves.
-        const choices = conv.querySelectorAll("button[data-path]");
-        function cells(grid, values, selected, offset) {
-          const nodes = values.map((value, i) => {
-            const cell = document.createElement("span");
-            cell.textContent = String(value).replace("-", "−");
-            if (i === selected) cell.classList.add("traced");
-            if (offset !== undefined && (i % 4 < offset || i % 4 >= offset + 3)) {
-              cell.classList.add("outside");
-            }
-            return cell;
-          });
-          grid.replaceChildren(...nodes);
+        const localBp = document.getElementById("bp-local");
+        if (localBp) {
+          const tabs = localBp.querySelectorAll("button[data-conv-focus]");
+          const cards = localBp.querySelectorAll("[data-conv-card]");
+          const setFocus = (mode) => {
+            localBp.dataset.focus = mode;
+            tabs.forEach((btn) => {
+              const on = btn.dataset.convFocus === mode;
+              btn.classList.toggle("active", on);
+              btn.setAttribute("aria-pressed", String(on));
+            });
+          };
+          tabs.forEach((btn) => btn.addEventListener("click", () => setFocus(btn.dataset.convFocus)));
+          cards.forEach((card) =>
+            card.addEventListener("click", () => {
+              const target = card.dataset.convCard;
+              setFocus(localBp.dataset.focus === target ? "both" : target);
+            })
+          );
+          setFocus("both");
         }
-        function trace(path) {
-          const weight = path === "weight";
-          choices.forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.path === path)));
-          for (const panel of conv.querySelectorAll("[data-window]")) {
-            const offset = Number(panel.dataset.window);
-            const xi = weight ? 5 + offset : 5;
-            const wi = weight ? 4 : 4 - offset;
-            cells(panel.querySelector('[data-grid="input"]'), input, xi, offset);
-            cells(panel.querySelector('[data-grid="filter"]'), filter, wi);
-            panel.querySelector("[data-caption]").textContent = weight
-              ? "Center weight w = 0.5 multiplies input " + input[xi] + "."
-              : "Input x = 2 multiplies weight " + String(filter[wi]).replace("-", "−") + ".";
-          }
-        }
-        choices.forEach(btn => btn.addEventListener("click", () => trace(btn.dataset.path)));
-        trace("weight");
       }
 
       function bootAll() {
