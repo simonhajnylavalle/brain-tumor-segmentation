@@ -5939,7 +5939,7 @@ Common alternatives
 </div>
 </div>
 <div class="choice">
-<p><strong>Implementation (<code>unet.py</code>)</strong> <code>nn.ReLU(inplace=True)</code> overwrites the pre-activation buffer in memory during forward execution without altering the mathematical mapping.</p>
+<p><strong>Implementation (<code>unet.py</code>)</strong> <code>nn.ReLU(inplace=True)</code> overwrites the pre-activation buffer in memory during forward execution without altering the mathematical mapping. Kaiming initialization suits ReLU-like activations, Xavier initialization suits tanh-like activations.</p>
 </div>
 </section>
 <section id="cnn-pool" class="slide level2" data-chapter="II — Elementary mathematical operators" data-part="II" data-topic="05 / Pooling &amp; receptive fields">
