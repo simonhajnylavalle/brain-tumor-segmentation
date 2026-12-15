@@ -1,6 +1,6 @@
 # Compact U-Net for Brain Tumor Segmentation
 
-Open [the presentation online](https://simonhajnylavalle.github.io/brain-tumor-segmentation/) or open [`docs/index.html`](../../docs/index.html) locally in a WebGL-capable browser. This single HTML file includes both covers, the index, 32 topics, all images and the interactive viewers. No network connection or Python environment is needed to present.
+Open [the presentation online](https://simonhajnylavalle.github.io/brain-tumor-segmentation/) or open [`docs/index.html`](../../docs/index.html) locally in a WebGL-capable browser. This single HTML file includes both covers, the index, 33 topics, all images and the interactive viewers. No network connection or Python environment is needed to present.
 
 | Key | Action |
 | --- | --- |

@@ -4432,3 +4432,57 @@ canvas.thresh-canvas {
 }
 #cover-z:hover, #cover-z:focus-visible { --ikb-bright: #729aff; }
 #cover-z:focus-visible {outline: 1px solid var(--ikb-bright); outline-offset: 3px;}
+
+/* ---------- Slide V.09: Minimal References ---------- */
+#references .ref-list {
+  list-style: none !important;
+  margin: 42px 0 0 !important;
+  padding: 0 !important;
+  max-width: 1020px;
+  border-top: 2px solid var(--rule-hi);
+}
+
+#references .ref-list li {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: baseline;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+#references .ref-num {
+  font: 15px/1.5 var(--font-mono);
+  color: var(--ikb);
+}
+
+#references .ref-body p {
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink);
+  margin: 0;
+}
+
+#references .ref-body cite {
+  font-family: var(--font-serif);
+  font-style: italic;
+  color: var(--text);
+}
+
+#references .ref-links {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 9px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+#references .ref-links a {
+  color: var(--ikb);
+  border-bottom: 1px solid transparent;
+}
+
+#references .ref-links a:hover {
+  border-bottom-color: var(--ikb);
+}

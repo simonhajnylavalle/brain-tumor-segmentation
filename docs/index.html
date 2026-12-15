@@ -4384,6 +4384,52 @@ background: var(--ikb-bright);
 }
 #cover-z:hover, #cover-z:focus-visible { --ikb-bright: #729aff; }
 #cover-z:focus-visible {outline: 1px solid var(--ikb-bright); outline-offset: 3px;}
+
+#references .ref-list {
+list-style: none !important;
+margin: 42px 0 0 !important;
+padding: 0 !important;
+max-width: 1020px;
+border-top: 2px solid var(--rule-hi);
+}
+#references .ref-list li {
+display: grid;
+grid-template-columns: 56px 1fr;
+align-items: baseline;
+padding: 28px 0;
+border-bottom: 1px solid var(--rule);
+}
+#references .ref-num {
+font: 15px/1.5 var(--font-mono);
+color: var(--ikb);
+}
+#references .ref-body p {
+font-size: 18px;
+line-height: 1.5;
+color: var(--ink);
+margin: 0;
+}
+#references .ref-body cite {
+font-family: var(--font-serif);
+font-style: italic;
+color: var(--text);
+}
+#references .ref-links {
+display: flex;
+align-items: baseline;
+gap: 10px;
+margin-top: 9px;
+font-family: var(--font-mono);
+font-size: 13px;
+color: var(--muted);
+}
+#references .ref-links a {
+color: var(--ikb);
+border-bottom: 1px solid transparent;
+}
+#references .ref-links a:hover {
+border-bottom-color: var(--ikb);
+}
 </style>
   <style type="text/css">.reveal
 div.sourceCode
@@ -4988,7 +5034,7 @@ RQ1: Does FLAIR + T1gd outperform single-modality MRI?<br>RQ2: Do Soft Dice &amp
 </div>
 </div>
 </section>
-<section id="map" class="slide level2" data-chapter="Overview — Pipeline index" data-topic="32 topics">
+<section id="map" class="slide level2" data-chapter="Overview — Pipeline index" data-topic="33 topics">
 <h2>U-Net <em>Pipeline</em></h2>
 <div class="map-rail" role="region" aria-label="Five-stage tensor transformation rail">
   <div class="map-rail-step"><span class="rail-k">Stage I · Preprocessing</span><span class="rail-v">(240²,155,4) → (32,2,128²)</span></div>
@@ -5058,6 +5104,7 @@ RQ1: Does FLAIR + T1gd outperform single-modality MRI?<br>RQ2: Do Soft Dice &amp
       <li><span class="idx">06</span><a href="#/errors">Failure mode diagnosis</a></li>
       <li><span class="idx">07</span><a href="#/why-unet">Why a 2D U-Net?</a></li>
       <li><span class="idx">08</span><a href="#/takeaways">Limitations &amp; next steps</a></li>
+      <li><span class="idx">09</span><a href="#/references">References</a></li>
     </ol>
   </div>
 </div>
@@ -8131,10 +8178,7 @@ BCE + Soft Dice
 </tr>
 </tbody>
 </table>
-<div style="margin-top:14px;">
-<h3>
-Reading both comparisons honestly
-</h3>
+<div style="margin-top:18px;">
 <p style="font-size:14.8px;">
 <b>1 · Overlap vs. pure BCE:</b> Soft Dice wins on <em>20 / 25</em> patients (<code>+2.21</code> pts mean) and adds <em>+2.92 pts on small tumors</em> — rescuing the smallest lesion <code>BRATS_438</code> (<code>5,419</code> vox) by <em>+13.5 pts</em> (<code>0.591 → 0.726</code>).
 </p>
@@ -8463,6 +8507,32 @@ width: 1px!important;
 overflow: hidden!important;
 display:block!important;
 }</style></aside>
+</section>
+<section id="references" class="slide level2" data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="09 / References">
+<h2><em>References</em></h2>
+<ol class="ref-list">
+  <li>
+    <span class="ref-num">01</span>
+    <div class="ref-body">
+      <p>Ronneberger, O., Fischer, P., &amp; Brox, T. (2015). U-Net: Convolutional Networks for Biomedical Image Segmentation. <cite>MICCAI 2015</cite>.</p>
+      <div class="ref-links"><a href="https://arxiv.org/abs/1505.04597" target="_blank" rel="noopener">arXiv:1505.04597</a></div>
+    </div>
+  </li>
+  <li>
+    <span class="ref-num">02</span>
+    <div class="ref-body">
+      <p>Buda, M., Saha, A., &amp; Mazurowski, M. A. (2019). Association of genomic subtypes of lower-grade gliomas with shape features automatically extracted by a deep learning algorithm. <cite>Computers in Biology and Medicine</cite>, 109, 328–335.</p>
+      <div class="ref-links"><a href="https://doi.org/10.1016/j.compbiomed.2019.05.002" target="_blank" rel="noopener">doi:10.1016/j.compbiomed.2019.05.002</a><span>·</span><a href="https://pytorch.org/hub/mateuszbuda_brain-segmentation-pytorch_unet/" target="_blank" rel="noopener">PyTorch Hub</a></div>
+    </div>
+  </li>
+  <li>
+    <span class="ref-num">03</span>
+    <div class="ref-body">
+      <p>Isensee, F., Jaeger, P. F., Kohl, S. A. A., Petersen, J., &amp; Maier-Hein, K. H. (2021). nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation. <cite>Nature Methods</cite>, 18, 203–211.</p>
+      <div class="ref-links"><a href="https://doi.org/10.1038/s41592-020-01008-z" target="_blank" rel="noopener">doi:10.1038/s41592-020-01008-z</a></div>
+    </div>
+  </li>
+</ol>
 
 </section>
     </div>

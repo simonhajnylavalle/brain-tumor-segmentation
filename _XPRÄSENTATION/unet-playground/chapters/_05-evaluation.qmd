@@ -129,8 +129,7 @@ Holding *FLAIR + T1gd* fixed, both overlap-aware losses beat pixelwise BCE acros
 </tbody>
 </table>
 
-<div style="margin-top:14px;">
-<h3>Reading both comparisons honestly</h3>
+<div style="margin-top:18px;">
 <p style="font-size:14.8px;"><b>1 · Overlap vs. pure BCE:</b> Soft Dice wins on <em>20 / 25</em> patients (<code>+2.21</code> pts mean) and adds <em>+2.92 pts on small tumors</em> — rescuing the smallest lesion <code>BRATS_438</code> (<code>5,419</code> vox) by <em>+13.5 pts</em> (<code>0.591 → 0.726</code>).</p>
 <p style="font-size:14.8px;margin-top:8px;"><b>2 · Soft Dice vs. Hybrid:</b> Hybrid led on validation (<code>0.834</code> vs. <code>0.827</code>); Soft Dice edges ahead on test by <code>+0.62</code> pts (<code>14/25</code>). Because raw BCE (<code>~0.012</code>) is ~10× smaller than Soft Dice (<code>~0.31</code>), the 1:1 hybrid behaves nearly like Soft Dice.</p>
 </div>
@@ -345,3 +344,31 @@ As a separate sensitivity check, the same saved model scored 0.8248 over all 155
 
 For transfer learning, keep all held-out patients out of pretraining. Swin UNETR uses a 3D transformer encoder and a convolutional decoder. Hatamizadeh et al. applied it to BraTS 2021. A 3D U-Net gives the comparison model access to the same spatial context.
 :::
+
+## *References* {#references data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="09 / References"}
+
+```{=html}
+<ol class="ref-list">
+  <li>
+    <span class="ref-num">01</span>
+    <div class="ref-body">
+      <p>Ronneberger, O., Fischer, P., &amp; Brox, T. (2015). U-Net: Convolutional Networks for Biomedical Image Segmentation. <cite>MICCAI 2015</cite>.</p>
+      <div class="ref-links"><a href="https://arxiv.org/abs/1505.04597" target="_blank" rel="noopener">arXiv:1505.04597</a></div>
+    </div>
+  </li>
+  <li>
+    <span class="ref-num">02</span>
+    <div class="ref-body">
+      <p>Buda, M., Saha, A., &amp; Mazurowski, M. A. (2019). Association of genomic subtypes of lower-grade gliomas with shape features automatically extracted by a deep learning algorithm. <cite>Computers in Biology and Medicine</cite>, 109, 328–335.</p>
+      <div class="ref-links"><a href="https://doi.org/10.1016/j.compbiomed.2019.05.002" target="_blank" rel="noopener">doi:10.1016/j.compbiomed.2019.05.002</a><span>·</span><a href="https://pytorch.org/hub/mateuszbuda_brain-segmentation-pytorch_unet/" target="_blank" rel="noopener">PyTorch Hub</a></div>
+    </div>
+  </li>
+  <li>
+    <span class="ref-num">03</span>
+    <div class="ref-body">
+      <p>Isensee, F., Jaeger, P. F., Kohl, S. A. A., Petersen, J., &amp; Maier-Hein, K. H. (2021). nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation. <cite>Nature Methods</cite>, 18, 203–211.</p>
+      <div class="ref-links"><a href="https://doi.org/10.1038/s41592-020-01008-z" target="_blank" rel="noopener">doi:10.1038/s41592-020-01008-z</a></div>
+    </div>
+  </li>
+</ol>
+```
