@@ -10,6 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, ListedColormap
+from matplotlib.lines import Line2D
 import nibabel as nib
 import numpy as np
 import torch
@@ -608,24 +609,32 @@ def build_chapter4_and_5_plots(fig_dir: Path):
     for ax, diffs, label in [(ax1, diff_hyb, "Hybrid"), (ax2, diff_bce, "BCE")]:
         mean_d = diffs.mean()
         wins = np.count_nonzero(diffs > 0)
-        title = f"Soft Dice - {label}  ({wins}/{len(diffs)} positive · mean {mean_d:+.2f} pts"
+        title = f"Soft Dice − {label}  ({wins}/{len(diffs)} positive · mean {mean_d:+.2f} pts"
         if label == "BCE":
             peak = int(np.argmax(diffs))
             title += f" · {cids[peak]} {diffs[peak]:+.1f}"
         title += ")"
         ax.set_facecolor(BG_PLATE)
-        ax.axvline(0.0, color=MUTED, ls="--", lw=1.0)
-        ax.axvline(mean_d, color=OCHRE, ls="-", lw=1.5)
-        for small_flag, marker, lbl in [(True, "o", "Small tumor (<= median)"), (False, "D", "Large tumor (> median)")]:
+        ax.axvline(0.0, color=MUTED, ls="--", lw=1.05, zorder=1)
+        ax.axvline(mean_d, color=OCHRE, ls="-", lw=1.6, zorder=2)
+        for small_flag, marker in [(True, "o"), (False, "D")]:
             idx = (is_small == small_flag)
             cols = [SAGE if v >= 0 else SIENNA for v in diffs[idx]]
-            ax.scatter(diffs[idx], y_jit[idx], c=cols, marker=marker, s=34, alpha=0.92, edgecolors=BG_PLATE, lw=0.5, label=lbl)
-        ax.set_yticks([]); ax.set_ylim(-0.48, 0.52)
+            ax.scatter(diffs[idx], y_jit[idx], c=cols, marker=marker, s=34, alpha=0.92, edgecolors=BG_PLATE, lw=0.5, zorder=3)
+        ax.text(-0.22, 0.44, "No diff (0)", color=MUTED, fontsize=7.0, ha="right", va="center")
+        ax.text(mean_d + 0.22, 0.44, f"Mean {mean_d:+.2f}", color=OCHRE, fontsize=7.2, fontweight="semibold", ha="left", va="center")
+        ax.set_yticks([]); ax.set_ylim(-0.42, 0.56)
         ax.set_title(title, fontsize=8.8, color=INK, loc="left", pad=4)
         for sp in ("top", "right", "left"): ax.spines[sp].set_visible(False)
         ax.grid(axis="x", alpha=0.4)
     ax2.set_xlabel("Paired patient 3D Dice difference (percentage points)", fontsize=8.5)
-    ax1.legend(frameon=False, fontsize=7.6, loc="upper left", ncol=2)
+    legend_handles = [
+        Line2D([], [], marker="o", linestyle="None", markerfacecolor=TEXT, markeredgecolor=BG_PLATE, markeredgewidth=0.5, markersize=5.6, label="Small tumor (≤ median)"),
+        Line2D([], [], marker="D", linestyle="None", markerfacecolor=TEXT, markeredgecolor=BG_PLATE, markeredgewidth=0.5, markersize=5.0, label="Large tumor (> median)"),
+        Line2D([], [], color=MUTED, ls="--", lw=1.1, label="No difference (0)"),
+        Line2D([], [], color=OCHRE, ls="-", lw=1.6, label="Mean difference"),
+    ]
+    ax1.legend(handles=legend_handles, frameon=False, fontsize=7.3, loc="upper right", ncol=2, columnspacing=1.2, handletextpad=0.5)
     fig.tight_layout(pad=0.55)
     fig.savefig(fig_dir / "rq2-paired-loss.png", dpi=210, facecolor=BG_GROUND, bbox_inches="tight", pad_inches=0.06)
     plt.close(fig)
