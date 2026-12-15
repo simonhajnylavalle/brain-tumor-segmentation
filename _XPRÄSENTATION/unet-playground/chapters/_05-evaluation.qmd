@@ -215,10 +215,6 @@ Holding *FLAIR + T1gd* fixed, both overlap-aware losses beat pixelwise BCE acros
 </div>
 </div>
 
-::: {.choice}
-**Interactive inspection** Orbit the translucent brain directly, toggle *GT / U-Net / Both*, snap to *Axial*, and sweep the slicing plane (`z = 30..124`) through the tumor volume.
-:::
-
 ## Failure mode diagnosis: *failure modes of Dice* {#errors data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="06 / Failure mode diagnosis"}
 
 Decomposing 3D Dice into *precision* and *recall* across all 25 test patients exposes two clinically opposite errors that a single mean score conceals.
@@ -257,7 +253,7 @@ Decomposing 3D Dice into *precision* and *recall* across all 25 test patients ex
 </div>
 
 ::: {.choice}
-**Clinical lesson** Identical Dice drops hide *opposite surgical risks*: under-segmentation risks leaving residual tumor behind, while over-segmentation risks irradiating or resecting healthy eloquent brain!
+Identical Dice drops hide *opposite surgical risks*: under-segmentation risks leaving residual tumor behind, while over-segmentation risks irradiating or resecting healthy eloquent brain!
 :::
 
 ## Why a *2D U-Net* for this task? {#why-unet data-chapter="V — Experimental design and evaluation" data-part="V" data-topic="07 / Why a 2D U-Net?"}
